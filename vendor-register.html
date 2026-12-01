@@ -146,6 +146,7 @@
               <label><input type="checkbox" value="Coral Gables"> Coral Gables</label>
               <label><input type="checkbox" value="Country Walk"> Country Walk</label>
               <label><input type="checkbox" value="Cutler Bay"> Cutler Bay</label>
+              <label><input type="checkbox" value="Deerfield Beach"> Deerfield Beach</label>
               <label><input type="checkbox" value="Doral"> Doral</label>
               <label><input type="checkbox" value="El Portal"> El Portal</label>
               <label><input type="checkbox" value="Florida City"> Florida City</label>
@@ -279,6 +280,7 @@
 
         <p class="form-error hidden" id="vr-error"></p>
         <button class="btn btn-gold" type="submit" id="vr-submit">Create vendor account</button>
+        <p style="margin-top:12px;font-size:.9rem;text-align:center"><a href="#" id="vr-reset">Forgot password / Olvidé mi contraseña</a></p>
         <p style="margin-top:12px;color:var(--muted);font-size:.85rem;text-align:center">Free to join. No commitment. Leave anytime.</p>
         <p style="margin-top:14px;color:var(--muted);font-size:.9rem">Already registered? <a href="vendor-dashboard.html">Log in to your dashboard</a></p>
       </form>
@@ -290,10 +292,10 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="config.js"></script>
-<script src="vendor.js?v=8"></script>
+<script src="vendor.js?v=9"></script>
 <!-- Traffic beacon: this page runs its own Firebase stack, so site.js loads in PWA-only mode (no site behaviors or i18n, same pattern as quote.html). The visit tracker at the bottom of site.js still runs, so this page appears in the admin Traffic panel. -->
 <script>window.__PG_PWA_ONLY__ = true;</script>
-<script src="site.js?v=43"></script>
+<script src="site.js?v=45"></script>
 <script>
 (function () {
   function wireMultiSelect(panelId, btnId, chipsId, placeholder, noun) {
