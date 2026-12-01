@@ -7656,12 +7656,32 @@
       rpSaveDate(inp.getAttribute("data-rpidx"), inp.getAttribute("data-rpwhich"), inp.value);
     });
   }
+  // v121 fix (Edwin, Nov 30, 2026): plan dates are stored as plain
+  // "YYYY-MM-DD" strings. tsMs parses those as UTC midnight, which is
+  // the evening BEFORE in US timezones, so the calendar and the pill
+  // text showed a day earlier than the real visit date. rpDateMs
+  // parses date-only strings as LOCAL midnight; anything else
+  // (Firestore timestamps, datetimes) falls back to tsMs.
+  function rpDateMs(v) {
+    if (typeof v === "string") {
+      var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v.trim());
+      if (m) return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])).getTime();
+    }
+    return tsMs(v);
+  }
   function rpSaveDate(idx, which, value) {
     if (!vdCanEdit()) return;
     var p = rpPlanByIdx(idx);
     if (!p || !p.primaryWoId || !value) return;
     var upd = { updatedAt: firebase.firestore.FieldValue.serverTimestamp() };
-    if (which === "last") upd.planLastDone = value; else upd.planNextVisit = value;
+    if (which === "last") {
+      upd.planLastDone = value;
+      // v121 (Edwin, Nov 30, 2026): recurring means setting the last
+      // visit automatically moves the next visit one cycle forward
+      // (weekly 7, biweekly 14, monthly 30 days).
+      var stepMs = rpStepDays(p.freq || "Biweekly") * 86400000;
+      upd.planNextVisit = localDateKey(new Date(rpDateMs(value) + stepMs));
+    } else upd.planNextVisit = value;
     db.collection("work_orders").doc(p.primaryWoId).update(upd).then(function () {
       logActivity((which === "last" ? "Edited last visit date: " : "Edited next visit date: ") + p.name);
       loadRecurringPlans();
@@ -7728,19 +7748,19 @@
       p.wos.forEach(function (r) {
         var w = r.w;
         if (!p.primaryWoId) p.primaryWoId = r.id;
-        var nvMs = tsMs(w.planNextVisit); if (nvMs && !p.nextOverrideMs) p.nextOverrideMs = nvMs;
-        var ldMs = tsMs(w.planLastDone); if (ldMs && !p.lastOverrideMs) p.lastOverrideMs = ldMs;
+        var nvMs = rpDateMs(w.planNextVisit); if (nvMs && !p.nextOverrideMs) p.nextOverrideMs = nvMs;
+        var ldMs = rpDateMs(w.planLastDone); if (ldMs && !p.lastOverrideMs) p.lastOverrideMs = ldMs;
         if (!crew && w.vendorBusiness) crew = w.vendorBusiness;
         if (!crewPay && w.pay) crewPay = String(w.pay);
-        var anchorMs = tsMs(w.planAnchor), count = parseInt(w.visitCount, 10) || 0;
-        var schedMs = tsMs(w.scheduledFor) || tsMs(w.scheduledDate) || tsMs(w.serviceDate);
+        var anchorMs = rpDateMs(w.planAnchor), count = parseInt(w.visitCount, 10) || 0;
+        var schedMs = rpDateMs(w.scheduledFor) || rpDateMs(w.scheduledDate) || rpDateMs(w.serviceDate);
         if (anchorMs && count > 1) {
           for (var i = 0; i < count; i++) {
             var ms = anchorMs + i * step;
             if (ms >= today.getTime() && (!nextMs || ms < nextMs)) nextMs = ms;
           }
         } else if (schedMs && schedMs >= today.getTime() && (!nextMs || schedMs < nextMs)) nextMs = schedMs;
-        var doneMs = tsMs(w.completedAt) || (String(w.status || "") === "done" ? (schedMs || tsMs(w.updatedAt) || tsMs(w.createdAt)) : 0);
+        var doneMs = rpDateMs(w.completedAt) || (String(w.status || "") === "done" ? (schedMs || tsMs(w.updatedAt) || tsMs(w.createdAt)) : 0);
         if (doneMs && doneMs > lastDoneMs) { lastDoneMs = doneMs; lastDone = true; }
         if (!lastDone && schedMs && schedMs < today.getTime() && String(w.status || "") === "done") lastDone = true;
       });
