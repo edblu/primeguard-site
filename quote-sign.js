@@ -4,12 +4,10 @@
 // and signs by typing their full legal name. No account is needed; Firestore
 // rules allow a single-doc public get and a tightly constrained sign update
 // (status "sent" -> "signed", signing fields only).
-// Payment: after signing, the page offers a "Pay now" button that asks the
-// Apps Script backend for a Stripe Checkout session. The backend recomputes
-// the amount from the signed Firestore quote (never from the browser) and
-// returns the checkout URL. If online payment is not configured or the call
-// fails, the page falls back to promising an emailed payment link, so the
-// customer is never dead-ended.
+// Payment: after signing, the page prompts the customer to pay by Zelle to
+// the PrimeGuard office email, primeguardllc.office@pgpbiz.com (Edwin's
+// order Nov 30, 2026: the Stripe checkout link kept failing for customers,
+// so Zelle is the payment route shown on this page, first and only).
 (function () {
   var cfg = (window.SITE_CONFIG && window.SITE_CONFIG.firebase) || null;
   var $ = function (id) { return document.getElementById(id); };
@@ -96,7 +94,7 @@
       '<p class="qs-meta">We could not load this quote. Call us at (786) 422-9674 and we will sort it out.</p>');
   });
 
-  // ---- Payment panel (Stripe Checkout via the Apps Script) ----
+  // ---- Payment panel (Zelle to the PrimeGuard office email) ----
   // The stored payChoice is "full" or "deposit20"; the backend
   // accepts "full" / "deposit" and re-verifies everything itself.
   function choiceOf(q) {
@@ -118,7 +116,7 @@
     if (paidReturn === "1") {
       return '<div class="qs-pay qs-pay-done">' +
         '<h2 class="qs-h2" style="margin-top:0">Payment received. Thank you!</h2>' +
-        '<p class="qs-meta">We will confirm your start date shortly. Your receipt was emailed by our payment processor.</p></div>';
+        '<p class="qs-meta">We will confirm your start date shortly.</p></div>';
     }
     var d = dueOf(q);
     if (choiceOf(q) === "onCompletion") {
@@ -126,51 +124,22 @@
         '<h2 class="qs-h2" style="margin-top:0">Nothing due now</h2>' +
         '<p class="qs-meta"><strong>' + esc(money(d.total)) + ' is due only when the job is done</strong> and you have seen the finished yard and the before and after photos. We will confirm your start window shortly.</p></div>';
     }
-    var retry = paidReturn === "0"
-      ? '<p class="qs-meta">No charge was made. You can try again whenever you are ready.</p>' : "";
     var amountLine = d.dep
       ? '<strong>' + esc(money(d.due)) + ' due today.</strong> The ' + esc(money(d.balance)) + ' balance is due when the job is done.'
       : '<strong>' + esc(money(d.due)) + ' due today.</strong> One payment, and we schedule your job right away.';
     return '<div class="qs-pay">' +
       '<h2 class="qs-h2" style="margin-top:0">One last step: secure your spot</h2>' +
-      retry +
       '<p class="qs-meta">' + amountLine + '</p>' +
-      '<button type="button" class="btn btn-gold btn-lg qs-pay-btn" id="qs-pay-btn">Pay ' + esc(money(d.due)) + ' now</button>' +
-      '<p class="qs-meta hidden" id="qs-pay-fallback" style="margin-top:12px"></p>' +
+      '<p class="qs-meta">Please pay by <strong>Zelle</strong> to PrimeGuard Preservation LLC at:</p>' +
+      '<p class="qs-meta" style="font-size:1.15em"><strong>primeguardllc.office@pgpbiz.com</strong></p>' +
+      '<p class="qs-meta">Open Zelle in your banking app, send <strong>' + esc(money(d.due)) + '</strong> to that email, and put your name in the memo. As soon as we see it, we confirm your start date.</p>' +
+      '<p class="qs-meta">No Zelle? Call us at (786) 422-9674 and we will set up another way to pay.</p>' +
       '</div>';
   }
 
-  function payFallback(due) {
-    var f = $("qs-pay-fallback");
-    if (!f) return;
-    f.innerHTML = "Online payment is not available right this moment. We will email your secure payment link for <strong>" +
-      esc(money(due)) + "</strong> and confirm your start date.";
-    show(f);
-  }
-
   function wirePay(q) {
-    var btn = $("qs-pay-btn");
-    if (!btn) return;
-    var d = dueOf(q);
-    btn.addEventListener("click", function () {
-      if (!payEndpoint) { payFallback(d.due); return; }
-      btn.disabled = true;
-      btn.textContent = "Opening secure checkout...";
-      fetch(payEndpoint, {
-        method: "POST", mode: "cors",
-        headers: { "Content-Type": "text/plain" },
-        body: JSON.stringify({ type: "stripe-checkout", quoteId: id, payChoice: d.dep ? "deposit" : "full" })
-      }).then(function (r) { return r.json(); }).then(function (out) {
-        if (out && out.ok && out.url) { window.location.href = out.url; return; }
-        btn.disabled = false;
-        btn.textContent = "Pay " + money(d.due) + " now";
-        payFallback(d.due);
-      }).catch(function () {
-        btn.disabled = false;
-        btn.textContent = "Pay " + money(d.due) + " now";
-        payFallback(d.due);
-      });
-    });
+    // Payment is by Zelle now (see payPanelHtml). No button to wire.
+    return;
   }
 
   function renderForm(q) {
