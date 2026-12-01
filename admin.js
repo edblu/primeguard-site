@@ -7602,16 +7602,17 @@
     if (w.cadence || w.planAnchor || w.recurring === true) return true;
     return /recurring|biweekly|bi-weekly|weekly plan|monthly plan/i.test(String(w.title || "") + " " + String(w.details || ""));
   }
-  /* v117/v118 (Edwin, Nov 30, 2026): Recurring Plans rows get Delete
-     and a "Next visit done" button, and the two date lines on the card
-     (Last visit done on top, Next visit below) each carry a dropdown
-     arrow that opens a calendar picker right there; picking a date
-     saves it in place (v118 replaced the separate Edit panel Edwin
-     rejected). A plan is a derived row, so the dates are stored on
-     the plan's newest work order as planNextVisit / planLastDone, and
-     the render below honors those overrides. Delete removes the
-     plan's recurring work orders; the signed contract stays on file
-     in Contracts. */
+  /* v117/v118/v119 (Edwin, Nov 30, 2026): Recurring Plans rows get
+     Delete and a "Next visit done" button. v119 is Edwin's final
+     design: clicking the customer's NAME opens/expands the plan, and
+     inside the opened plan the next service date shows with a
+     calendar you can click to change it (the v118 always-visible
+     arrow editors on the date lines were removed; the name click is
+     the one opener). A plan is a derived row, so the dates are
+     stored on the plan's newest work order as planNextVisit /
+     planLastDone, and the render below honors those overrides.
+     Delete removes the plan's recurring work orders; the signed
+     contract stays on file in Contracts. */
   var rpPlansRows = [];
   function rpPlanByIdx(idx) { return rpPlansRows[Number(idx)] || null; }
   function rpDeletePlan(idx) {
@@ -7642,10 +7643,9 @@
       loadRecurringPlans();
     }).catch(function (e) { alert("Could not save: " + (e.message || e)); });
   }
-  // v118 (Edwin, Nov 30, 2026, correction): NO separate Edit panel. The
-  // dates edit IN PLACE on the plan card: a small dropdown arrow on the
-  // "Last visit done" line and on the "Next visit" line opens a
-  // calendar picker right there, and picking a date saves it.
+  // v119: date inputs live inside the plan's expanded section (opened
+  // by clicking the customer name); changing one saves immediately
+  // through this delegated change listener.
   var rpChangeBound = false;
   function rpBindDateChange() {
     if (rpChangeBound) return;
@@ -7667,11 +7667,19 @@
       loadRecurringPlans();
     }).catch(function (e) { alert("Could not save: " + (e.message || e)); });
   }
-  function rpToggleDate(btn) {
-    var line = btn && btn.closest ? btn.closest(".rp-dateline") : null;
-    if (!line) return;
-    var inp = line.querySelector(".rp-date-input");
-    if (inp) inp.classList.toggle("hidden");
+  // v119: the customer name is the opener. rpOpenKey remembers which
+  // plan is expanded so live re-renders keep it open.
+  var rpOpenKey = "";
+  function rpTogglePlan(idx, btn) {
+    var p = rpPlanByIdx(idx);
+    if (!p) return;
+    var key = String(p.name || "").toLowerCase();
+    rpOpenKey = (rpOpenKey === key) ? "" : key;
+    var row = btn && btn.closest ? btn.closest(".arow") : null;
+    var det = row ? row.querySelector(".rp-detail") : null;
+    if (det) det.classList.toggle("hidden", rpOpenKey !== key);
+    var arrow = row ? row.querySelector(".rp-open-arrow") : null;
+    if (arrow) arrow.textContent = rpOpenKey === key ? "\u25b4" : "\u25be";
   }
   function rpFreqLabel(w, q) {
     var cad = w && w.cadence ? String(w.cadence).toLowerCase() : "";
@@ -7760,16 +7768,22 @@
       if (p.custPay) payBits.push("Customer pays " + p.custPay);
       if (p.crewPay) payBits.push("Crew pay " + p.crewPay);
       var row = document.createElement("div"); row.className = "arow";
-      // v118: the two date lines sit stacked on the right of the card,
-      // Last visit done on top, Next visit below, each with its own
-      // dropdown arrow that opens a calendar picker right there.
-      var arrowBtn = function (which) {
-        return p.primaryWoId ? ' <button type="button" class="rp-arrow" data-rparrow="' + which + '" aria-label="Edit date" style="background:none;border:none;cursor:pointer;font:inherit;color:inherit;padding:0 0 0 2px">\u25be</button>' : "";
-      };
-      var dateInput = function (which, ms) {
-        return p.primaryWoId ? '<input type="date" class="rp-date-input hidden" data-rpwhich="' + which + '" data-rpidx="' + idx + '" value="' + (ms ? localDateKey(new Date(ms)) : "") + '" style="margin-top:4px">' : "";
-      };
-      row.innerHTML = '<div class="grow"><strong>' + esc(p.name) + '</strong><small>' +
+      // v119: clicking the customer's name opens/expands the plan.
+      // Inside the opened plan: the next service date with a calendar
+      // to change it, and the last visit date with a calendar to
+      // correct it. The pill lines on the right are display only.
+      var isOpen = rpOpenKey === String(p.name || "").toLowerCase();
+      var detailHtml = '<div class="rp-detail' + (isOpen ? "" : " hidden") + '" style="margin-top:10px">' +
+        '<div style="font-size:.9rem;margin-bottom:6px">Next service: <strong>' + esc(nextTxt) + '</strong> \u00b7 ' + esc(p.freq) + '</div>' +
+        (p.primaryWoId ?
+          '<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:end">' +
+          '<label style="font-size:.8rem">Next visit date<br><input type="date" class="rp-date-input" data-rpwhich="next" data-rpidx="' + idx + '" value="' + (p.nextMs ? localDateKey(new Date(p.nextMs)) : "") + '"></label>' +
+          '<label style="font-size:.8rem">Last visit done<br><input type="date" class="rp-date-input" data-rpwhich="last" data-rpidx="' + idx + '" value="' + (p.lastDoneMs ? localDateKey(new Date(p.lastDoneMs)) : "") + '"></label>' +
+          '</div><div style="font-size:.75rem;color:var(--faint);margin-top:4px">Pick a date and it saves right away.</div>'
+          : '<div style="font-size:.8rem;color:var(--faint)">No work order on this plan yet, so dates cannot be edited yet.</div>') +
+        '</div>';
+      row.innerHTML = '<div class="grow">' +
+        '<button type="button" class="rp-open" data-rpopen="' + idx + '" style="background:none;border:none;cursor:pointer;font:inherit;color:inherit;padding:0;text-align:left"><strong>' + esc(p.name) + '</strong> <span class="rp-open-arrow">' + (isOpen ? "\u25b4" : "\u25be") + '</span></button><small>' +
         esc(p.service || "Recurring service") + " \u00b7 " + esc(p.freq) +
         " \u00b7 Crew: " + esc(p.crew || "Not assigned yet") +
         (payBits.length ? " \u00b7 " + esc(payBits.join(" \u00b7 ")) : "") +
@@ -7778,10 +7792,11 @@
         (p.primaryWoId && p.nextMs ? '<button type="button" class="btn btn-gold btn-sm" data-rpdone="' + idx + '">Next visit done</button>' : "") +
         '<button type="button" class="btn btn-ghost btn-sm" data-rpdel="' + idx + '">Delete</button>' +
         '</div>' +
+        detailHtml +
         '</div>' +
         '<div class="rp-dates" style="display:flex;flex-direction:column;gap:6px;align-items:flex-end">' +
-        '<span class="rp-dateline"><span class="pill ' + (p.lastDone ? "p-done" : "p-pend") + '">' + esc(lastTxt) + arrowBtn("last") + '</span>' + dateInput("last", p.lastDoneMs) + '</span>' +
-        '<span class="rp-dateline"><span class="pill p-acc">Next visit: ' + esc(nextTxt) + arrowBtn("next") + '</span>' + dateInput("next", p.nextMs) + '</span>' +
+        '<span class="pill ' + (p.lastDone ? "p-done" : "p-pend") + '">' + esc(lastTxt) + '</span>' +
+        '<span class="pill p-acc">Next visit: ' + esc(nextTxt) + '</span>' +
         '</div>';
       box.appendChild(row);
     });
@@ -8432,6 +8447,8 @@
     if (qOfficeEl) d = qOfficeEl.dataset;
     var q94El = t.closest ? t.closest("[data-q94toggle]") : null;
     if (q94El) d = q94El.dataset;
+    var rpOpenEl = t.closest ? t.closest("[data-rpopen]") : null;
+    if (rpOpenEl) d = rpOpenEl.dataset;
     var woPrevEl = t.closest ? t.closest("[data-woprevlang],[data-woprevconfirm],[data-woprevcancel]") : null;
     if (woPrevEl) d = woPrevEl.dataset;
     var custVisitEl = t.closest ? t.closest("[data-custvisit]") : null;
@@ -8654,7 +8671,7 @@
     if (t.id === "custFormClose" || t.id === "custFormModal") closeCustomerForm();
     if (d.hlfilter) { hlFilter = d.hlfilter; renderHotLeads(); }
     if (d.rpdone) rpMarkNextDone(d.rpdone);
-    if (d.rparrow) rpToggleDate(t);
+    if (d.rpopen) rpTogglePlan(d.rpopen, t);
     if (d.rpdel) rpDeletePlan(d.rpdel);
     // Legacy attributes map onto the one combined filter (v117).
     if (d.hlstagefilter) { hlFilter = d.hlstagefilter; renderHotLeads(); }
