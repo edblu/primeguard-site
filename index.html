@@ -222,11 +222,6 @@
     <p class="hero-hours reveal"><span data-hours></span> · <span data-area></span></p>
     <div class="hero-cta hero-cta-b reveal">
       <button class="btn btn-gold btn-lg" data-book-open><span data-i18n="book_now">Book now</span></button>
-      <a class="fin-card" href="#financing">
-        <span class="fin-card-k" data-i18n="fin_card_k">Financing available</span>
-        <span class="fin-card-t" data-i18n="fin_card_t">Get it done today, pay over time</span>
-        <span class="fin-card-s"><span data-i18n="fin_card_s">Split any job into 4 payments with Klarna</span> &#8250;</span>
-      </a>
     </div>
     </div>
   </div>
@@ -256,12 +251,6 @@
       <p data-i18n="promo_sub">Every estimate is free and no-pressure. Tell us about your project and we'll reply with upfront pricing, usually the same day.</p>
       <a class="btn btn-gold btn-lg" href="#contact"><span data-i18n="promo_cta">Get my free quote</span></a>
     </div>
-    <div class="promo-card promo-card-fin">
-      <p class="promo-kicker" data-i18n="fin_kicker">Financing</p>
-      <h2 data-i18n="fin_band_t">Get it done now. Pay over time.</h2>
-      <p data-i18n="fin_band_s">Financing is now available on every job through Klarna. Split the cost into smaller payments and get your property handled today.</p>
-      <a class="btn btn-gold btn-lg" href="#financing"><span data-i18n="fin_band_cta">See how it works</span></a>
-    </div>
   </div>
 </section>
 
@@ -269,8 +258,8 @@
 <section class="section" id="services">
   <div class="wrap">
     <p class="section-kicker reveal" data-i18n="svc_kicker">What we do</p>
-    <h2 class="reveal grad-text">Lawn Services</h2>
-    <p class="section-lead reveal" data-i18n="svc_lead">Straightforward work at straightforward prices. Final quote confirmed before we start. No surprises.</p>
+    <h2 class="reveal grad-text" data-i18n="svc_title">Lawn Services</h2>
+    <p class="section-lead reveal" data-i18n="svc_lead">Straightforward work, done right. Final quote confirmed before we start. No surprises.</p>
 
     <div class="services-grid" id="servicesGrid">
 
@@ -344,38 +333,6 @@
         <a href="#" class="btn btn-gold btn-lg pg-get-app">Install the app</a>
         <p class="pgapp-note">Free • Works on iPhone and Android • No app store needed</p>
       </div>
-    </div>
-  </div>
-</section>
-
-<!-- ================= FINANCING ================= -->
-<section class="section fin-section" id="financing">
-  <div class="wrap">
-    <p class="section-kicker reveal" data-i18n="fin_kicker">Financing</p>
-    <h2 class="reveal grad-text"><span data-i18n="fin_title_a">Get it done now.</span> <span data-i18n="fin_title_b">Pay over time.</span></h2>
-    <p class="section-lead reveal" data-i18n="fin_lead">Do not put off the cleanup, the landscaping, or the full reset because of the budget. Every PrimeGuard job can be financed through Klarna. Approve your quote, choose financing when you sign, and split the cost into smaller payments while your property gets handled right away.</p>
-    <div class="fin-example reveal">
-      <div class="fin-ex-head">
-        <div>
-          <p class="fin-ex-kicker" data-i18n="fin_ex_kicker">Example</p>
-          <p class="fin-ex-total">$180</p>
-          <p class="fin-ex-label" data-i18n="fin_ex_label">yard cleanup, financed</p>
-        </div>
-        <div class="fin-ex-right">
-          <p class="fin-ex-split"><b>4</b> <span data-i18n="fin_ex_payments">payments of</span> <b>$45.00</b></p>
-          <div class="fin-bar" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
-          <div class="fin-bar-labels" aria-hidden="true"><span>1</span><span>2</span><span>3</span><span>4</span></div>
-        </div>
-      </div>
-    </div>
-    <div class="fin-steps reveal">
-      <div class="fin-step"><h3 data-i18n="fin_s1t">1. Get your free quote</h3><p data-i18n="fin_s1d">Tell us about the job. Your price is confirmed in writing before anything is scheduled.</p></div>
-      <div class="fin-step"><h3 data-i18n="fin_s2t">2. Sign and choose financing</h3><p data-i18n="fin_s2d">When you approve your quote, pick the financing option and split the total with Klarna.</p></div>
-      <div class="fin-step"><h3 data-i18n="fin_s3t">3. We work now, you pay over time</h3><p data-i18n="fin_s3d">Your crew gets scheduled right away. You pay in smaller payments while the work is already done.</p></div>
-    </div>
-    <div class="fin-cta reveal">
-      <a class="btn btn-gold btn-lg" href="#contact"><span data-i18n="promo_cta">Get my free quote</span></a>
-      <p class="fin-fine" data-i18n="fin_fine">Financing is offered through Klarna at signing, subject to eligibility and Klarna's terms. Paying in full by card or bank transfer is always available at the regular price.</p>
     </div>
   </div>
 </section>
@@ -701,7 +658,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="config.js?v=19"></script>
-<script src="site.js?v=43"></script>
+<script src="site.js?v=45"></script>
 <!-- PrimeGuard Website Assistant chat (ElevenLabs, custom gold-circle launcher) -->
 <button id="pg-chat-launcher" class="chat-launcher" aria-label="Chat with us">
   <img src="assets/primeguard-logo-gold-badge.png" alt="Chat">
