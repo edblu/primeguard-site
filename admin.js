@@ -7467,6 +7467,7 @@
           cqDetailHtml(q) +
           (metaBits.length ? '<div class="q94-meta">' + metaBits.join(" · ") + '</div>' : "") +
           '<div class="q94-actions"><button type="button" class="mini" data-cqcopylink="' + esc(link) + '">Copy sign link</button>' +
+          (vdCanEdit() ? '<button type="button" class="mini" style="border-color:#a33;color:#e88" data-cqdel="' + it.id + '">Delete</button>' : "") +
           '<span class="q94-status-text">' + statusText + '</span></div>' +
         '</div>' : "");
       pbox.appendChild(item);
@@ -7479,6 +7480,28 @@
         else done();
       });
     });
+  }
+  function deleteCustomerQuote(id) {
+    // v116 (Edwin, Nov 30, 2026): Natasha (staff) must be able to delete
+    // quotes sitting in Awaiting signature (status sent / prepared), the
+    // same staff delete power v115 gave her on leads and customers. The
+    // Firestore rules already allow staff writes on customer_quotes; the
+    // awaiting list simply had no Delete button. Signed quotes are NOT
+    // deletable here.
+    if (!vdCanEdit()) return;
+    var name = "this quote", amt = "";
+    for (var i = 0; i < cqAwaitingRows.length; i++) {
+      if (cqAwaitingRows[i].id === id) {
+        name = cqAwaitingRows[i].q.customerName || name;
+        amt = cqMoney(cqAwaitingRows[i].q.total) || "";
+        break;
+      }
+    }
+    if (!confirm("Delete the awaiting-signature quote for " + name + (amt ? " (" + amt + ")" : "") + "? This cannot be undone.")) return;
+    db.collection("customer_quotes").doc(id).delete().then(function () {
+      logActivity("Deleted awaiting quote: " + name);
+      loadCustomerQuotes();
+    }).catch(function (e) { alert("Could not delete quote: " + (e.message || e)); });
   }
   function loadCustomerQuotes() {
     var box = $("ad-cq-signed-list");
@@ -8489,6 +8512,7 @@
     if (d.custemail) logActivity("Emailed customer");
     if (d.custedit) openCustomerForm(d.custedit);
     if (d.custdel) deleteCustomer(d.custdel);
+    if (d.cqdel) deleteCustomerQuote(d.cqdel);
     if (d.wofilter) { woFilter = d.wofilter; renderWorkOrders(); }
     if (d.wotocrm) {
       makeCustomerFromWO(d.wotocrm).then(function () { renderWorkOrders(); })
