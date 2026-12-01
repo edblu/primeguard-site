@@ -2165,6 +2165,8 @@
     db.collection("hot_leads").doc(id).delete().then(function () {
       logActivity("Deleted hot lead: " + name);
       loadHotLeads();
+      // v122: a delete started from the lead detail view closes it too.
+      if (hlNoteId === id) closeHotLeadNotes();
     }).catch(function (e) { alert("Could not delete lead: " + (e.message || e)); });
   }
 
@@ -2291,6 +2293,14 @@
         esc(d.service || "") + (d.area ? " · " + esc(d.area) : "") + (d.contact ? " · " + esc(d.contact) : "") +
         (d.address ? " · " + esc(d.address) : "") +
         (whenMs ? " · added " + esc(new Date(whenMs).toLocaleDateString([], { month: "short", day: "numeric" })) : "") + "</span></p>" +
+        // v122 (Edwin, Dec 1, 2026): a real Delete button inside the lead
+        // record itself. Before this, delete lived only as a small text
+        // button in the list card footer, so staff working inside the
+        // record had no way to remove a dead lead. Same confirm and
+        // deleteHotLead path as the list button (delegated data-hldel).
+        (vdCanEdit() && !lockedOther
+          ? '<div class="sr-actions" style="margin:0 0 12px"><button class="btn btn-ghost btn-sm" type="button" data-hldel="' + id + '" style="border-color:#a33;color:#e88">Delete lead</button></div>'
+          : "") +
         hlClaimCardHtml(id, d) +
         pgJobToolsHtml(hlToolsEntity) +
         (d.notes ? '<div class="sr-card"><h4>Lead notes</h4><p>' + esc(d.notes).replace(/\n/g, "<br>") + "</p></div>" : "") +
@@ -3093,6 +3103,8 @@
     db.collection("customers").doc(id).delete().then(function () {
       logActivity("Deleted customer: " + name);
       loadCustomers();
+      // v122: a delete started from the customer detail view closes it too.
+      if (custId === id) closeCustomer();
     }).catch(function (e) { alert("Could not delete customer: " + (e.message || e)); });
   }
 
@@ -3283,7 +3295,10 @@
         (custPhone ? '<a class="btn btn-ghost btn-sm" href="tel:' + esc(custPhone.replace(/[^0-9+]/g, "")) + '">Call</a>' +
           '<a class="btn btn-ghost btn-sm" href="sms:' + esc(custPhone.replace(/[^0-9+]/g, "")) + '">Text</a>' : "") +
         (custEmail ? '<a class="btn btn-ghost btn-sm" href="mailto:' + esc(custEmail) + '">Email</a>' : "") +
-        '<button class="btn btn-ghost btn-sm" id="cust-edit-top" type="button">Edit</button></div>' +
+        '<button class="btn btn-ghost btn-sm" id="cust-edit-top" type="button">Edit</button>' +
+        // v122 (Edwin, Dec 1, 2026): Delete inside the customer record,
+        // next to Edit. Before this it lived only in the list card footer.
+        (vdCanEdit() ? '<button class="btn btn-ghost btn-sm" id="cust-delete-top" type="button" style="border-color:#a33;color:#e88">Delete</button>' : "") + '</div>' +
         '<div class="cust-strip">' +
         '<div class="cust-tile"><span class="cust-tile-v" id="cust-strip-value">…</span><span class="cust-tile-l" id="cust-strip-value-l">Value</span></div>' +
         '<div class="cust-tile"><span class="cust-tile-v">' + (d.totalJobs || 0) + '</span><span class="cust-tile-l">Jobs done</span></div>' +
@@ -3369,6 +3384,8 @@
       loadCustomerHistory(id, d);
       var editTop = $("cust-edit-top");
       if (editTop) editTop.addEventListener("click", function () { openCustomerForm(id); });
+      var delTop = $("cust-delete-top");
+      if (delTop) delTop.addEventListener("click", function () { deleteCustomer(id); });
       var tasksNew = $("cust-tasks-new");
       if (tasksNew) tasksNew.addEventListener("click", function () {
         var nm = d.name || "Customer";
