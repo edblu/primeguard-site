@@ -7781,6 +7781,13 @@
           '<label style="font-size:.8rem">Last visit done<br><input type="date" class="rp-date-input" data-rpwhich="last" data-rpidx="' + idx + '" value="' + (p.lastDoneMs ? localDateKey(new Date(p.lastDoneMs)) : "") + '"></label>' +
           '</div><div style="font-size:.75rem;color:var(--faint);margin-top:4px">Pick a date and it saves right away.</div>'
           : '<div style="font-size:.8rem;color:var(--faint)">No work order on this plan yet, so dates cannot be edited yet.</div>') +
+        // v120 (Edwin, Nov 30, 2026): the plan's options live inside
+        // the opened plan: edit the dates above, mark the next visit
+        // done, or delete the plan.
+        '<div class="rp-actions" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px">' +
+        (p.primaryWoId && p.nextMs ? '<button type="button" class="btn btn-gold btn-sm" data-rpdone="' + idx + '">Next visit done</button>' : "") +
+        '<button type="button" class="btn btn-ghost btn-sm" data-rpdel="' + idx + '">Delete plan</button>' +
+        '</div>' +
         '</div>';
       row.innerHTML = '<div class="grow">' +
         '<button type="button" class="rp-open" data-rpopen="' + idx + '" style="background:none;border:none;cursor:pointer;font:inherit;color:inherit;padding:0;text-align:left"><strong>' + esc(p.name) + '</strong> <span class="rp-open-arrow">' + (isOpen ? "\u25b4" : "\u25be") + '</span></button><small>' +
@@ -7788,10 +7795,6 @@
         " \u00b7 Crew: " + esc(p.crew || "Not assigned yet") +
         (payBits.length ? " \u00b7 " + esc(payBits.join(" \u00b7 ")) : "") +
         '</small>' +
-        '<div class="rp-actions" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">' +
-        (p.primaryWoId && p.nextMs ? '<button type="button" class="btn btn-gold btn-sm" data-rpdone="' + idx + '">Next visit done</button>' : "") +
-        '<button type="button" class="btn btn-ghost btn-sm" data-rpdel="' + idx + '">Delete</button>' +
-        '</div>' +
         detailHtml +
         '</div>' +
         '<div class="rp-dates" style="display:flex;flex-direction:column;gap:6px;align-items:flex-end">' +
