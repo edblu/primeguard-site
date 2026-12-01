@@ -1062,8 +1062,13 @@
     ["warm", "Warm", "p-warm"],
     ["cold", "Cold", "p-cold"]
   ];
-  var hlTempFilter = "all"; // active temperature filter chip: all|hot|warm|cold
-  var hlStageFilter = "all"; // active stage filter chip: all|new|contacted|quoted|booked|done|cold
+  // v117 (Edwin, Nov 30, 2026): ONE combined filter for Hot Leads. The
+  // tab used to carry the stage chips twice (page head plus filter row)
+  // and "All" / "Cold" appeared in both the stage row and the
+  // temperature row. Now a single chip row under the Hot Leads head:
+  // all | new|contacted|quoted|booked|done (stage) | hot|warm
+  // (temperature) | cold (stage cold OR temperature cold).
+  var hlFilter = "all";
   var hlLeads = []; // cached { id, d } rows from the last loadHotLeads()
   // v110 sort for the Hot Leads queue (Edwin, Nov 11 2026: "I need to be
   // able to sort everything out, especially the hot leads, by date, by
@@ -1701,6 +1706,17 @@
     });
   }
   function hlStageValue(d) { return hlStageMeta((d && d.stage) || "new")[0]; }
+  // v117: the one combined Hot Leads filter (see hlFilter declaration).
+  function hlFilterOk(d) {
+    if (hlFilter === "all") return true;
+    if (hlFilter === "cold") return hlStageValue(d) === "cold" || leadTemp(d) === "cold";
+    if (hlFilter === "hot" || hlFilter === "warm") return leadTemp(d) === hlFilter;
+    return hlStageValue(d) === hlFilter;
+  }
+  function hlFilterLabel(v) {
+    if (v === "hot" || v === "warm") return hlTempMeta(v)[1];
+    return hlStageMeta(v)[1];
+  }
   function hlIdleMs(d) {
     var touchedMs = tsMs(d && d.updatedAt) || tsMs(d && d.createdAt);
     return touchedMs ? Math.max(0, Date.now() - touchedMs) : 0;
@@ -1730,20 +1746,21 @@
       stageCounts[hlStageValue(it.d)]++;
       tempCounts[leadTemp(it.d)]++;
     });
-    var stageDefs = [["all", "All"]].concat(HL_STAGES);
-    var stageHtml = stageDefs.map(function (df) {
-      return '<button type="button" class="hl-chip hl-stage-chip' + (hlStageFilter === df[0] ? " active" : "") +
-        '" data-hlstagefilter="' + df[0] + '">' + esc(df[1]) + ' <span class="cnt">' + stageCounts[df[0]] + "</span></button>";
+    // v117: one combined chip row (see hlFilter). Stage chips first,
+    // then Hot / Warm, then a single Cold that covers stage cold and
+    // temperature cold together, counted once per lead.
+    var coldCount = 0;
+    queueLeads.forEach(function (it) { if (hlStageValue(it.d) === "cold" || leadTemp(it.d) === "cold") coldCount++; });
+    var chipDefs = [["all", "All", stageCounts.all, ""]];
+    HL_STAGES.forEach(function (s) { if (s[0] !== "cold") chipDefs.push([s[0], s[1], stageCounts[s[0]], " hl-stage-chip"]); });
+    chipDefs.push(["hot", "Hot", tempCounts.hot, " hl-temp-chip-hot"]);
+    chipDefs.push(["warm", "Warm", tempCounts.warm, " hl-temp-chip-warm"]);
+    chipDefs.push(["cold", "Cold", coldCount, " hl-temp-chip-cold"]);
+    var chipsHtml = chipDefs.map(function (df) {
+      return '<button type="button" class="hl-chip' + df[3] + (hlFilter === df[0] ? " active" : "") +
+        '" data-hlfilter="' + df[0] + '">' + esc(df[1]) + ' <span class="cnt">' + df[2] + "</span></button>";
     }).join("");
-    var tempDefs = [["all", "All"]].concat(HL_TEMPS.map(function (t) { return [t[0], t[1]]; }));
-    var tempHtml = tempDefs.map(function (df) {
-      // v112: temperature chips carry their color tint class (hot =
-      // green, warm = yellow, cold = blue), same coding as the pills.
-      return '<button type="button" class="hl-chip' + (df[0] !== "all" ? " hl-temp-chip-" + df[0] : "") + (hlTempFilter === df[0] ? " active" : "") +
-        '" data-hltempfilter="' + df[0] + '">' + df[1] + ' <span class="cnt">' + tempCounts[df[0]] + "</span></button>";
-    }).join("");
-    wrap.innerHTML = '<div class="hl-filter-row hl-stage-filter-row" aria-label="Filter by stage">' + stageHtml + "</div>" +
-      '<div class="hl-filter-row hl-temp-filter-row" aria-label="Filter by temperature">' + tempHtml + "</div>" +
+    wrap.innerHTML = '<div class="hl-filter-row hl-combined-filter-row" aria-label="Filter hot leads">' + chipsHtml + "</div>" +
       '<div class="hl-filter-row pg-sort-row" aria-label="Sort hot leads"><label for="ad-hl-sort">Sort leads</label>' +
       '<select id="ad-hl-sort" class="cust-sort-sel" aria-label="Sort hot leads">' +
       HL_SORTS.map(function (s) {
@@ -1789,9 +1806,7 @@
       // time. Once a lead converts to a work order (or is promoted into the
       // CRM) it leaves the Hot Leads queue for good.
       if (it.d.convertedWorkOrderId || it.d.customerId) return false;
-      var stageOk = hlStageFilter === "all" || hlStageValue(it.d) === hlStageFilter;
-      var tempOk = hlTempFilter === "all" || leadTemp(it.d) === hlTempFilter;
-      return stageOk && tempOk;
+      return hlFilterOk(it.d);
     });
     // v110: the queue order is Edwin's sort pick (ad-hl-sort, persisted
     // in pgHlSort). "waiting" reproduces the pre-v110 behavior's core
@@ -1832,8 +1847,7 @@
     box.innerHTML = "";
     if (!visible.length) {
       var labelParts = [];
-      if (hlStageFilter !== "all") labelParts.push(hlStageMeta(hlStageFilter)[1].toLowerCase());
-      if (hlTempFilter !== "all") labelParts.push(hlTempMeta(hlTempFilter)[1].toLowerCase());
+      if (hlFilter !== "all") labelParts.push(hlFilterLabel(hlFilter).toLowerCase());
       box.innerHTML = '<p style="color:var(--faint)">No ' + esc(labelParts.join(" ")) + ' leads right now.</p>';
       return;
     }
@@ -7587,6 +7601,66 @@
     if (w.cadence || w.planAnchor || w.recurring === true) return true;
     return /recurring|biweekly|bi-weekly|weekly plan|monthly plan/i.test(String(w.title || "") + " " + String(w.details || ""));
   }
+  /* v117 (Edwin, Nov 30, 2026): Recurring Plans rows get Delete, Edit
+     (next visit via a calendar date picker, plus frequency), and a
+     "Next visit done" button next to the "Last visit done" pill. A plan
+     is a derived row, so edits and visit stamps are stored on the
+     plan's newest work order as planNextVisit / planLastDone /
+     cadence, and the render below honors those overrides. Delete
+     removes the plan's recurring work orders; the signed contract
+     stays on file in Contracts. */
+  var rpPlansRows = [];
+  function rpPlanByIdx(idx) { return rpPlansRows[Number(idx)] || null; }
+  function rpDeletePlan(idx) {
+    if (!vdCanEdit()) return;
+    var p = rpPlanByIdx(idx);
+    if (!p) return;
+    if (!p.wos.length) { alert("This plan has no work orders to delete yet."); return; }
+    if (!confirm("Delete " + p.name + "'s recurring plan? This removes its recurring work orders from the board. The signed contract stays on file. This cannot be undone.")) return;
+    var batch = db.batch();
+    p.wos.forEach(function (r) { batch.delete(db.collection("work_orders").doc(r.id)); });
+    batch.commit().then(function () {
+      logActivity("Deleted recurring plan: " + p.name);
+      loadRecurringPlans();
+    }).catch(function (e) { alert("Could not delete plan: " + (e.message || e)); });
+  }
+  function rpMarkNextDone(idx) {
+    if (!vdCanEdit()) return;
+    var p = rpPlanByIdx(idx);
+    if (!p || !p.primaryWoId || !p.nextMs) return;
+    var step = rpStepDays(p.freq || "Biweekly") * 86400000;
+    var upd = {
+      planLastDone: localDateKey(new Date(p.nextMs)),
+      planNextVisit: localDateKey(new Date(p.nextMs + step)),
+      updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+    };
+    db.collection("work_orders").doc(p.primaryWoId).update(upd).then(function () {
+      logActivity("Marked next visit done: " + p.name);
+      loadRecurringPlans();
+    }).catch(function (e) { alert("Could not save: " + (e.message || e)); });
+  }
+  function rpSaveEdit(idx, btn) {
+    if (!vdCanEdit()) return;
+    var p = rpPlanByIdx(idx);
+    if (!p || !p.primaryWoId) return;
+    var row = btn && btn.closest ? btn.closest(".arow") : null;
+    if (!row) return;
+    var dateIn = row.querySelector(".rp-next-date");
+    var freqSel = row.querySelector(".rp-freq");
+    var upd = { updatedAt: firebase.firestore.FieldValue.serverTimestamp() };
+    if (freqSel && freqSel.value) upd.cadence = freqSel.value.toLowerCase();
+    if (dateIn) upd.planNextVisit = dateIn.value ? dateIn.value : null;
+    db.collection("work_orders").doc(p.primaryWoId).update(upd).then(function () {
+      logActivity("Edited recurring plan: " + p.name);
+      loadRecurringPlans();
+    }).catch(function (e) { alert("Could not save: " + (e.message || e)); });
+  }
+  function rpToggleEdit(btn) {
+    var row = btn && btn.closest ? btn.closest(".arow") : null;
+    if (!row) return;
+    var ed = row.querySelector(".rp-editor");
+    if (ed) ed.classList.toggle("hidden");
+  }
   function rpFreqLabel(w, q) {
     var cad = w && w.cadence ? String(w.cadence).toLowerCase() : "";
     var svc = q ? String(q.service || "") : "";
@@ -7633,6 +7707,9 @@
       var nextMs = 0, lastDoneMs = 0, lastDone = false, crew = "", crewPay = "";
       p.wos.forEach(function (r) {
         var w = r.w;
+        if (!p.primaryWoId) p.primaryWoId = r.id;
+        var nvMs = tsMs(w.planNextVisit); if (nvMs && !p.nextOverrideMs) p.nextOverrideMs = nvMs;
+        var ldMs = tsMs(w.planLastDone); if (ldMs && !p.lastOverrideMs) p.lastOverrideMs = ldMs;
         if (!crew && w.vendorBusiness) crew = w.vendorBusiness;
         if (!crewPay && w.pay) crewPay = String(w.pay);
         var anchorMs = tsMs(w.planAnchor), count = parseInt(w.visitCount, 10) || 0;
@@ -7652,26 +7729,45 @@
         while (cand < today.getTime()) cand += step;
         nextMs = cand;
       }
+      // v117: staff edits on the plan (calendar picker / Next visit
+      // done) win over the derived schedule.
+      if (p.nextOverrideMs) nextMs = p.nextOverrideMs;
+      if (p.lastOverrideMs && p.lastOverrideMs > lastDoneMs) { lastDoneMs = p.lastOverrideMs; lastDone = true; }
       p.nextMs = nextMs; p.lastDone = lastDone; p.lastDoneMs = lastDoneMs;
       p.crew = crew; p.crewPay = crewPay;
       var pv = p.quote ? (p.quote.perVisitTotal != null ? Number(p.quote.perVisitTotal) : 0) : 0;
       p.custPay = pv > 0 ? cqMoney(pv) + " per visit" : (p.quote && Number(p.quote.total) ? cqMoney(p.quote.total) + " plan total" : "");
     });
     rows.sort(function (a, b) { return (a.nextMs || Infinity) - (b.nextMs || Infinity); });
+    rpPlansRows = rows;
     box.innerHTML = "";
-    rows.forEach(function (p) {
+    rows.forEach(function (p, idx) {
       var nextTxt = p.nextMs ? new Date(p.nextMs).toLocaleDateString([], { weekday: "short", month: "short", day: "numeric", year: "numeric" }) : "Not scheduled";
       var lastTxt = p.lastDone ? ("Last visit done" + (p.lastDoneMs ? " " + new Date(p.lastDoneMs).toLocaleDateString([], { month: "short", day: "numeric" }) : "")) : "Last visit not done yet";
       var payBits = [];
       if (p.custPay) payBits.push("Customer pays " + p.custPay);
       if (p.crewPay) payBits.push("Crew pay " + p.crewPay);
+      var freqOpts = ["Weekly", "Biweekly", "Monthly"].map(function (f) {
+        return '<option value="' + f + '"' + (p.freq === f ? " selected" : "") + ">" + f + "</option>";
+      }).join("");
       var row = document.createElement("div"); row.className = "arow";
       row.innerHTML = '<div class="grow"><strong>' + esc(p.name) + '</strong><small>' +
         esc(p.service || "Recurring service") + " \u00b7 " + esc(p.freq) +
         " \u00b7 Next visit: " + esc(nextTxt) +
         " \u00b7 Crew: " + esc(p.crew || "Not assigned yet") +
         (payBits.length ? " \u00b7 " + esc(payBits.join(" \u00b7 ")) : "") +
-        '</small></div>' +
+        '</small>' +
+        '<div class="rp-actions" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">' +
+        (p.primaryWoId && p.nextMs ? '<button type="button" class="btn btn-gold btn-sm" data-rpdone="' + idx + '">Next visit done</button>' : "") +
+        (p.primaryWoId ? '<button type="button" class="btn btn-ghost btn-sm" data-rpedit="' + idx + '">Edit</button>' : "") +
+        '<button type="button" class="btn btn-ghost btn-sm" data-rpdel="' + idx + '">Delete</button>' +
+        '</div>' +
+        (p.primaryWoId ? '<div class="rp-editor hidden" style="margin-top:10px"><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:end">' +
+          '<label style="font-size:.8rem">Next visit<br><input type="date" class="rp-next-date" value="' + (p.nextMs ? localDateKey(new Date(p.nextMs)) : "") + '"></label>' +
+          '<label style="font-size:.8rem">Frequency<br><select class="rp-freq">' + freqOpts + '</select></label>' +
+          '<button type="button" class="btn btn-gold btn-sm" data-rpsave="' + idx + '">Save</button>' +
+          '</div></div>' : "") +
+        '</div>' +
         (p.lastDone ? '<span class="pill p-done">' + esc(lastTxt) + '</span>' : '<span class="pill p-pend">' + esc(lastTxt) + '</span>');
       box.appendChild(row);
     });
@@ -8542,8 +8638,14 @@
     }
     if (t.id === "custClose" || t.id === "custModal" || t.id === "custBack") closeCustomer();
     if (t.id === "custFormClose" || t.id === "custFormModal") closeCustomerForm();
-    if (d.hlstagefilter) { hlStageFilter = d.hlstagefilter; renderHotLeads(); }
-    if (d.hltempfilter) { hlTempFilter = d.hltempfilter; renderHotLeads(); }
+    if (d.hlfilter) { hlFilter = d.hlfilter; renderHotLeads(); }
+    if (d.rpdone) rpMarkNextDone(d.rpdone);
+    if (d.rpedit) rpToggleEdit(t);
+    if (d.rpsave) rpSaveEdit(d.rpsave, t);
+    if (d.rpdel) rpDeletePlan(d.rpdel);
+    // Legacy attributes map onto the one combined filter (v117).
+    if (d.hlstagefilter) { hlFilter = d.hlstagefilter; renderHotLeads(); }
+    if (d.hltempfilter) { hlFilter = d.hltempfilter; renderHotLeads(); }
     if (d.hldetail) openHotLeadNotes(d.hldetail);
     if (d.hlstep && d.stage) hlStageChanged(d.hlstep, d.stage);
     if (d.hlpark) hlStageChanged(d.hlpark, "cold");
@@ -8931,16 +9033,11 @@
         pgChip("Quotes to review", pgQuotesOpenCount(), 'data-pgchip="tab:quotes"') +
         pgChip("Active jobs", woC.active, 'data-pgchip="wo:active"') +
         pgChip("Tasks due", pgTasksDueCount(), 'data-pgchip="tab:followups"'));
-      // Hot Leads: stage chips are the section's own filter chips.
-      var queueLeads = hlLeads.filter(function (it) { return !it.d.convertedWorkOrderId && !it.d.customerId; });
-      var hlC = { all: queueLeads.length, new: 0, contacted: 0, quoted: 0, booked: 0, done: 0, cold: 0 };
-      queueLeads.forEach(function (it) { hlC[hlStageValue(it.d)]++; });
+      // Hot Leads: v117, no chips in the head. The tab's one combined
+      // filter row (renderHlFilterChips) is the only filter section.
       pgRenderHead("hotleads", "Pipeline", "Hot Leads",
         "New inquiries and follow-ups in one queue. Claim it, call it, convert it.",
-        pgChip("All", hlC.all, 'data-hlstagefilter="all"', hlStageFilter === "all") +
-        pgChip("New", hlC.new, 'data-hlstagefilter="new"', hlStageFilter === "new") +
-        pgChip("Contacted", hlC.contacted, 'data-hlstagefilter="contacted"', hlStageFilter === "contacted") +
-        pgChip("Booked", hlC.booked, 'data-hlstagefilter="booked"', hlStageFilter === "booked"));
+        "");
       // Work Orders: board filter chips, same attributes as the board's own.
       pgRenderHead("work", "Field work", "Work Orders",
         "Quote requests go out to vendors here; accepted jobs run on this board until they are done.",
@@ -9042,7 +9139,7 @@
     var kind = spec.split(":")[0], arg = spec.slice(kind.length + 1);
     if (kind === "tab") pgNavTo(arg);
     else if (kind === "wo") { pgNavTo("work"); woFilter = arg; renderWorkOrders(); }
-    else if (kind === "hl") { pgNavTo("hotleads"); hlStageFilter = arg; renderHotLeads(); }
+    else if (kind === "hl") { pgNavTo("hotleads"); hlFilter = arg; renderHotLeads(); }
     else if (kind === "tk") { pgNavTo("followups"); tkEntityFilter = arg; loadFollowUps(); }
     else if (kind === "crm") { pgNavTo("customers"); custFilters.quick = arg; renderCustomers(); }
     else if (kind === "scroll") pgScrollToId(arg);
