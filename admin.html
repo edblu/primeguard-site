@@ -906,6 +906,7 @@
   </section>
 
   <section class="asec">
+    <div class="pg-list-search"><input type="search" id="pgsearch-work" data-pgsearch="work" placeholder="Search title, customer, address, vendor…" autocomplete="off" aria-label="Search work orders"></div>
     <div id="ad-wo-filters" class="hl-filters"></div>
     <div class="acard wo-map-card"><div class="wo-map-head"><h3>Live job map</h3><span class="wo-map-btns"><button type="button" class="mini hlq-action hlq-action-ghost" id="woMapSize">Expand</button><button type="button" class="mini hlq-action hlq-action-ghost" id="woMapToggle">Hide map</button><button type="button" class="mini hlq-action hlq-action-ghost" id="woMapFit">Fit all</button></span></div><div id="woMap"></div><p class="wo-map-legend" id="woMapLegend">Gold pin: job property. Pulsing pin: crew on the way, moving live. Lines connect crew to property.</p></div>
     <div class="acard"><div id="ad-wo-list"></div></div>
@@ -1075,10 +1076,21 @@
        lives on its own tab so it never gets buried under one-time quote
        requests. Rows are built by admin.js from plan work orders
        (cadence / planAnchor) plus signed recurring customer quotes. -->
+  <!-- List search bars (v123): one per list tab, styled after the
+       vendor browser's .pgvb-search pill. The inputs are static;
+       admin.js filters the already-loaded rows in memory on input. -->
+  <style>
+  .pg-list-search{display:flex;align-items:center;border:1px solid var(--line);border-radius:999px;padding:0 16px;background:rgba(255,255,255,.04);margin:0 0 14px}
+  .pg-list-search:focus-within{border-color:var(--gold);box-shadow:0 0 0 3px rgba(201,162,75,.18)}
+  .pg-list-search input{flex:1;min-width:0;border:0;background:transparent;color:var(--text);font:inherit;font-size:.92rem;padding:10px 0;outline:none}
+  :root.pg-light .pg-list-search{background:#ffffff;border-color:#d8d4c8}
+  :root.pg-light .pg-list-search input{color:#1b1b1b}
+  </style>
   <div id="atab-recurring" class="hidden">
   <div class="pg-pagehead" id="pghead-recurring"></div>
   <section class="asec">
     <p style="color:var(--muted);margin:-6px 0 14px">Every recurring customer in one place: the plan and frequency, the next visit, the crew assigned, the pay, and whether the last visit is done. One-time quote requests stay on Work Orders and Quotes to Review.</p>
+    <div class="pg-list-search"><input type="search" id="pgsearch-recurring" data-pgsearch="recurring" placeholder="Search customer, service, crew…" autocomplete="off" aria-label="Search recurring plans"></div>
     <div class="acard"><div id="ad-recurring-list"><p style="color:var(--faint)">Loading…</p></div></div>
   </section>
   </div>
@@ -1089,6 +1101,7 @@
     <div style="display:flex;align-items:center;justify-content:flex-end;gap:12px;margin-bottom:14px">
       <button class="btn btn-gold btn-sm" type="button" id="hl-add">Add lead</button>
     </div>
+    <div class="pg-list-search"><input type="search" id="pgsearch-hotleads" data-pgsearch="hotleads" placeholder="Search name, address, phone, service…" autocomplete="off" aria-label="Search hot leads"></div>
     <div id="ad-hl-filters" class="hl-filters"></div>
     <div class="acard"><div id="ad-hl-list"><p style="color:var(--faint)">Loading…</p></div></div>
   </section>
@@ -1131,10 +1144,12 @@
   <div id="atab-quotes" class="hidden">
   <div class="pg-pagehead" id="pghead-quotes"></div>
   <section class="asec">
+    <div class="pg-list-search"><input type="search" id="pgsearch-quotes" data-pgsearch="quotes" placeholder="Search vendor, phone, notes…" autocomplete="off" aria-label="Search quotes to review"></div>
     <div class="acard"><div id="ad-quote-list"></div></div>
   </section>
   <section class="asec">
     <h2>Awaiting signature</h2>
+    <div class="pg-list-search"><input type="search" id="pgsearch-awaiting" data-pgsearch="awaiting" placeholder="Search customer, email, service…" autocomplete="off" aria-label="Search awaiting signature quotes"></div>
     <div class="acard"><div id="ad-cq-pending-list"><p style="color:var(--faint)">Loading…</p></div></div>
   </section>
   </div>
@@ -1143,6 +1158,7 @@
   <div class="pg-pagehead" id="pghead-contracts"></div>
   <section class="asec">
     <p style="color:var(--muted);margin:-6px 0 14px">Every signed agreement lives here. Open one to jump to the customer's full record in the CRM.</p>
+    <div class="pg-list-search"><input type="search" id="pgsearch-contracts" data-pgsearch="contracts" placeholder="Search customer, email, service…" autocomplete="off" aria-label="Search contracts"></div>
     <div class="acard"><div id="ad-contracts-list"><p style="color:var(--faint)">Loading\u2026</p></div></div>
   </section>
   </div>
@@ -1150,6 +1166,7 @@
   <div id="atab-referrals" class="hidden">
   <section class="asec">
     <h2>Referral codes</h2>
+    <div class="pg-list-search"><input type="search" id="pgsearch-referrals" data-pgsearch="referrals" placeholder="Search code, name, email…" autocomplete="off" aria-label="Search referral codes"></div>
     <div class="acard"><div id="ad-ref-list"><p style="color:var(--faint)">Loading…</p></div></div>
   </section>
   </div>
@@ -1157,6 +1174,7 @@
   <div id="atab-vendors" class="hidden">
   <div class="pg-pagehead" id="pghead-vendors"></div>
   <section class="asec">
+    <div class="pg-list-search"><input type="search" id="pgsearch-vendors" data-pgsearch="vendors" placeholder="Search name, business, area, service…" autocomplete="off" aria-label="Search vendors"></div>
     <div class="acard"><div id="ad-vendor-list"></div></div>
   </section>
   <section class="asec hidden" id="ad-vendor-archived-sec">
@@ -1216,6 +1234,7 @@
   <div class="pg-pagehead" id="pghead-vprogress"></div>
   <section class="asec">
     <div id="ad-vp-listwrap">
+      <div class="pg-list-search"><input type="search" id="pgsearch-vprogress" data-pgsearch="vprogress" placeholder="Search name, business, area, service…" autocomplete="off" aria-label="Search vendor progress"></div>
       <div class="acard"><div id="ad-vp-list"><p style="color:var(--faint)">Loading…</p></div></div>
     </div>
     <div id="ad-vp-filewrap" class="hidden">
@@ -1232,6 +1251,7 @@
       <button class="btn btn-gold btn-sm" type="button" id="tk-add">New task</button>
     </div>
     <div id="ad-task-stats"></div>
+    <div class="pg-list-search"><input type="search" id="pgsearch-tasks" data-pgsearch="tasks" placeholder="Search task, name, assignee…" autocomplete="off" aria-label="Search tasks"></div>
     <div class="acard">
       <p class="sub">Follow-ups from vendor calls, notes, and work orders, plus standalone tasks. Overdue first, then due today, then upcoming.</p>
       <div id="ad-fu-list"><p style="color:var(--faint)">Loading…</p></div>
@@ -1246,6 +1266,7 @@
     <div style="display:flex;align-items:center;justify-content:flex-end;gap:12px;margin-bottom:14px">
       <button class="btn btn-gold btn-sm" type="button" id="cust-add">Add customer</button>
     </div>
+    <div class="pg-list-search"><input type="search" id="pgsearch-customers" data-pgsearch="customers" placeholder="Search name, phone, email, address…" autocomplete="off" aria-label="Search customers"></div>
     <div id="ad-cust-filters" class="hl-filters"></div>
     <div class="acard"><div id="ad-cust-list"><p style="color:var(--faint)">Loading…</p></div></div>
   </section>
@@ -1558,7 +1579,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="config.js"></script>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="admin.js?v=122"></script>
+<script src="admin.js?v=123"></script>
 <script>
 (function () {
   var tabs = ["home", "work", "recurring", "hotleads", "quotes", "contracts", "referrals", "vendors", "vprogress", "followups", "customers", "calendar", "team", "activity", "traffic"];

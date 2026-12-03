@@ -312,6 +312,63 @@
     liveCache = {};
   }
 
+  /* ---------- List search bars (v123, Edwin, Dec 2 2026) ----------
+     One search input per list tab (static markup in admin.html:
+     .pg-list-search wrapping an input[data-pgsearch]). Typing
+     filters the tab's ALREADY-LOADED rows in memory and re-renders
+     that list only: no extra Firestore reads, which matters on the
+     free quota. Matching is case-insensitive: every word typed must
+     appear in the concatenated fields the card shows (name,
+     address, phone, email, service, status); a word containing
+     digits also matches the digits-only form, so "(305) 555-01"
+     finds a phone stored as 30555501... Search composes with each
+     tab's own filters (the render applies its filter AND this
+     predicate), and clearing the input restores the full list.
+     Contracts and Referral codes render from a small in-memory
+     cache (renderContracts / renderReferrals) because their
+     loaders do extra one-off .get() calls that a keystroke must
+     never repeat; the other tabs re-run their existing render (or,
+     for Vendors and Tasks, their loader, which liveOn replays from
+     cache without a network read). */
+  var pgListSearch = { hotleads: "", work: "", quotes: "", awaiting: "", contracts: "", recurring: "", customers: "", vendors: "", vprogress: "", tasks: "", referrals: "" };
+  function pgSearchOk(query, fields) {
+    var q = String(query || "").toLowerCase().trim();
+    if (!q) return true;
+    var hay = "";
+    (fields || []).forEach(function (f) { if (f != null && f !== "") hay += String(f).toLowerCase() + " "; });
+    if (!hay) return false;
+    var hayDigits = hay.replace(/\D+/g, "");
+    return q.split(/\s+/).every(function (tok) {
+      if (hay.indexOf(tok) > -1) return true;
+      var td = tok.replace(/\D+/g, "");
+      return td.length >= 3 && hayDigits.indexOf(td) > -1;
+    });
+  }
+  function pgSearchEmptyMsg(what, query) {
+    return '<p style="color:var(--faint)">No ' + what + ' match "' + esc(String(query || "").trim()) + '". Clear the search to see the full list.</p>';
+  }
+  function pgApplyListSearch(key) {
+    if (key === "hotleads") renderHotLeads();
+    else if (key === "work") renderWorkOrders();
+    else if (key === "quotes") renderQuoteList();
+    else if (key === "awaiting") renderAwaitingQuoteList();
+    else if (key === "contracts") renderContracts();
+    else if (key === "recurring") renderRecurringPlans();
+    else if (key === "customers") renderCustomers();
+    else if (key === "vendors") loadVendors();
+    else if (key === "vprogress") renderVendorProgress();
+    else if (key === "tasks") loadFollowUps();
+    else if (key === "referrals") renderReferrals();
+  }
+  document.addEventListener("input", function (e) {
+    var t = e.target;
+    if (!t || t.tagName !== "INPUT" || !t.hasAttribute || !t.hasAttribute("data-pgsearch")) return;
+    var key = t.getAttribute("data-pgsearch");
+    if (!(key in pgListSearch)) return;
+    pgListSearch[key] = t.value;
+    pgApplyListSearch(key);
+  });
+
   function loadAll() { loadStats(); loadWorkOrders(); loadRecurringPlans(); loadHotLeads(); loadQuotes(); loadContracts(); loadVendors(); loadArchivedVendors(); loadTeam(); loadVendorOptions(); loadReferrals(); loadActivity(); loadFollowUps(); loadCustomers(); loadVendorProgress(); }
 
   /* ---------- Staff activity tracking (visible to the owner only) ---------- */
@@ -699,6 +756,11 @@
         open = open.filter(function (it) { return (it.entityType || "") === tkFk; });
         done = done.filter(function (it) { return (it.entityType || "") === tkFk; });
       }
+      // v123: the tab search narrows the open queue within the chip
+      // filter (done items never render here, per v86).
+      if (pgListSearch.tasks.trim()) {
+        open = open.filter(function (it) { return pgSearchOk(pgListSearch.tasks, [it.entityLabel, it.text, it.assignee, it.by]); });
+      }
       box.innerHTML = "";
       var tkChips = document.createElement("div");
       tkChips.className = "tk-filters";
@@ -721,7 +783,7 @@
       if (!open.length) {
         var tkNp = document.createElement("p");
         tkNp.style.color = "var(--faint)";
-        tkNp.textContent = tkEntityFilter !== "all" ? "No tasks match this filter." : "Nothing open. Everything is done, nice work.";
+        tkNp.textContent = pgListSearch.tasks.trim() ? 'No tasks match "' + pgListSearch.tasks.trim() + '".' : (tkEntityFilter !== "all" ? "No tasks match this filter." : "Nothing open. Everything is done, nice work.");
         box.appendChild(tkNp);
       }
       if (fuSort === "due") {
@@ -1806,7 +1868,7 @@
       // time. Once a lead converts to a work order (or is promoted into the
       // CRM) it leaves the Hot Leads queue for good.
       if (it.d.convertedWorkOrderId || it.d.customerId) return false;
-      return hlFilterOk(it.d);
+      return hlFilterOk(it.d) && pgSearchOk(pgListSearch.hotleads, [it.d.name, it.d.service, it.d.address, it.d.contact, it.d.notes, it.d.source, hlStageMeta(hlStageValue(it.d))[1], hlAreaLabel(it.d)]);
     });
     // v110: the queue order is Edwin's sort pick (ad-hl-sort, persisted
     // in pgHlSort). "waiting" reproduces the pre-v110 behavior's core
@@ -1846,6 +1908,7 @@
     });
     box.innerHTML = "";
     if (!visible.length) {
+      if (pgListSearch.hotleads.trim()) { box.innerHTML = pgSearchEmptyMsg("leads", pgListSearch.hotleads); return; }
       var labelParts = [];
       if (hlFilter !== "all") labelParts.push(hlFilterLabel(hlFilter).toLowerCase());
       box.innerHTML = '<p style="color:var(--faint)">No ' + esc(labelParts.join(" ")) + ' leads right now.</p>';
@@ -2971,12 +3034,14 @@
     }
     // Filter panel pipeline: quick preset + source / last-service /
     // jobs / annual-contract buckets, then the chosen sort.
-    var visible = custSortRows(custRows.filter(function (it) { return custMatchesFilters(it.d); }));
+    var visible = custSortRows(custRows.filter(function (it) {
+      return custMatchesFilters(it.d) && pgSearchOk(pgListSearch.customers, [it.d.name, custContactLine(it.d), it.d.phone, it.d.email, it.d.address, it.d.source, it.d.notes]);
+    }));
     renderCustToolbar(visible.length);
     box.innerHTML = "";
     if (!visible.length) {
       box.innerHTML = '<p style="color:var(--faint)">' +
-        (custActiveFilterCount()
+        (custActiveFilterCount() || pgListSearch.customers.trim()
           ? "No customers match the current filters. Open Filters and tap Clear all to see everyone."
           : "No customers to show.") + "</p>";
       return;
@@ -4404,6 +4469,25 @@
           item.uses = uses.size;
         }).catch(function () {});
       })).then(function () {
+        // v123: cache the counted rows and hand off to
+        // renderReferrals, so the tab search re-renders without
+        // repeating the per-code use-count .get() calls above.
+        refRowsCache = rows;
+        renderReferrals();
+      });
+    }, function () {
+      box.innerHTML = '<p style="color:var(--faint)">Couldn\'t load referral codes.</p>';
+    });
+  }
+
+  // v123: Referral codes render, split out of loadReferrals (see
+  // the note there). The sort select still routes through
+  // loadReferrals, exactly as before.
+  var refRowsCache = null;
+  function renderReferrals() {
+    var box = $("ad-ref-list");
+    if (!box || !refRowsCache) return;
+    var rows = refRowsCache.slice();
         rows.sort(function (a, b) {
           function refNewestFirst(x, y) { return tsMs(y.r.createdAt) - tsMs(x.r.createdAt); }
           if (refSort === "oldest") return -refNewestFirst(a, b);
@@ -4427,7 +4511,10 @@
           try { localStorage.setItem("pgRefSort", refSort); } catch (e) {}
           loadReferrals();
         });
+        var refShown = 0;
         rows.forEach(function (item) {
+          if (!pgSearchOk(pgListSearch.referrals, [item.r.code, item.r.name, item.r.email])) return;
+          refShown++;
           var r = item.r;
           var row = document.createElement("div"); row.className = "arow";
           var when = "";
@@ -4437,10 +4524,12 @@
             '<span class="pill ' + (item.uses ? "p-acc" : "p-open") + '">' + item.uses + (item.uses === 1 ? " use" : " uses") + "</span>";
           box.appendChild(row);
         });
-      });
-    }, function () {
-      box.innerHTML = '<p style="color:var(--faint)">Couldn\'t load referral codes.</p>';
-    });
+        if (!refShown) {
+          var refNp = document.createElement("p");
+          refNp.style.color = "var(--faint)";
+          refNp.textContent = 'No referral codes match "' + pgListSearch.referrals.trim() + '". Clear the search to see the full list.';
+          box.appendChild(refNp);
+        }
   }
 
   // ---------- Vendor review ----------
@@ -5917,13 +6006,16 @@
       return;
     }
     var visible = woOrders.filter(function (it) {
-      return woFilter === "all" || woFilterGroup(it.d) === woFilter;
+      if (!(woFilter === "all" || woFilterGroup(it.d) === woFilter)) return false;
+      var w = it.d;
+      return pgSearchOk(pgListSearch.work, [w.title, woCustomerName(w), w.category, w.area, w.address, w.details, w.status, w.vendorBusiness]);
     });
     // Edwin, Nov 7 2026: newest added on top by default; his own sort
     // pick from the dropdown overrides it (see woSortRows).
     woSortRows(visible);
     box.innerHTML = "";
     if (!visible.length) {
+      if (pgListSearch.work.trim()) { box.innerHTML = pgSearchEmptyMsg("work orders", pgListSearch.work); return; }
       var labels = { quote: "quote requests", active: "active work orders", done: "completed work orders" };
       box.innerHTML = '<p style="color:var(--faint)">No ' + esc(labels[woFilter] || "work orders") + " right now.</p>";
       return;
@@ -6949,6 +7041,7 @@
     qRows.forEach(function (row) {
         var d = row.doc;
         var q = row.q;
+        if (!pgSearchOk(pgListSearch.quotes, [q.vendorBusiness, q.vendorPhone, q.notes, q.vendorNotes, q.duration, q.status, q.price])) return;
         shown++;
         var open = q94OpenVendorQuoteId === d.id;
         var item = document.createElement("div");
@@ -6989,7 +7082,7 @@
           hydrateQuotePhotos(q);
         }
     });
-    if (!shown) box.innerHTML = '<p style="color:var(--faint)">No quotes waiting for review. Signed quotes live under Contracts.</p>';
+    if (!shown) box.innerHTML = pgListSearch.quotes.trim() ? pgSearchEmptyMsg("quotes", pgListSearch.quotes) : '<p style="color:var(--faint)">No quotes waiting for review. Signed quotes live under Contracts.</p>';
   }
   window.pgRenderQuoteList = renderQuoteList;
   function loadQuotes() {
@@ -7440,6 +7533,11 @@
     // persisted in pgCqSort); "expires" puts the soonest expiry first
     // and quotes with no expiry date last.
     var cqRows = cqAwaitingRows.slice();
+    // v123: tab search narrows the awaiting list in memory.
+    if (pgListSearch.awaiting.trim()) {
+      cqRows = cqRows.filter(function (it) { var q = it.q; return pgSearchOk(pgListSearch.awaiting, [q.customerName, q.service, q.customerEmail, q.customerContact, q.address, q.status]); });
+      if (!cqRows.length) { pbox.innerHTML = pgSearchEmptyMsg("awaiting quotes", pgListSearch.awaiting); return; }
+    }
     cqRows.sort(function (a, b) {
       function cqNewestFirst(x, y) { return tsMs(y.q.createdAt) - tsMs(x.q.createdAt); }
       if (cqSort === "oldest") return -cqNewestFirst(a, b);
@@ -7796,8 +7894,20 @@
       p.custPay = pv > 0 ? cqMoney(pv) + " per visit" : (p.quote && Number(p.quote.total) ? cqMoney(p.quote.total) + " plan total" : "");
     });
     rows.sort(function (a, b) { return (a.nextMs || Infinity) - (b.nextMs || Infinity); });
+    // v123: tab search narrows the plans BEFORE rpPlansRows is set,
+    // so the rendered rows' data-rpidx indexes still match the cache
+    // the detail handlers (rpPlanByIdx) read.
+    if (pgListSearch.recurring.trim()) {
+      rows = rows.filter(function (p) {
+        var fields = [p.name, p.service, p.freq, p.crew];
+        p.wos.forEach(function (r) { fields.push(r.w.address, r.w.area, r.w.customerName, r.w.vendorBusiness); });
+        if (p.quote) fields.push(p.quote.customerEmail, p.quote.address, p.quote.service);
+        return pgSearchOk(pgListSearch.recurring, fields);
+      });
+    }
     rpPlansRows = rows;
     box.innerHTML = "";
+    if (!rows.length) { box.innerHTML = pgSearchEmptyMsg("recurring plans", pgListSearch.recurring); return; }
     rows.forEach(function (p, idx) {
       var nextTxt = p.nextMs ? new Date(p.nextMs).toLocaleDateString([], { weekday: "short", month: "short", day: "numeric", year: "numeric" }) : "Not scheduled";
       var lastTxt = p.lastDone ? ("Last visit done" + (p.lastDoneMs ? " " + new Date(p.lastDoneMs).toLocaleDateString([], { month: "short", day: "numeric" }) : "")) : "Last visit not done yet";
@@ -7898,7 +8008,36 @@
             return it.q.workOrderId ? db.collection("work_orders").doc(it.q.workOrderId).get().catch(function () { return null; }) : Promise.resolve(null);
           });
           Promise.all(woGets).then(function (wos) {
-            box.innerHTML = "";
+            // v123: cache the render inputs and hand off to
+            // renderContracts, so the tab search can re-render this
+            // list without repeating the .get() calls above.
+            ctCache = {
+              byEmail: byEmail, byName: byName,
+              pairs: signed.map(function (it, ix) { return { it: it, wo: wos[ix] && wos[ix].exists ? wos[ix].data() : null }; })
+            };
+            renderContracts();
+          });
+        }).catch(function () { box.innerHTML = '<p style="color:var(--faint)">Contracts could not load just now.</p>'; });
+      },
+      function () { box.innerHTML = '<p style="color:var(--faint)">Contracts could not load just now.</p>'; });
+  }
+
+  // v123: Contracts list render, split out of loadContracts. The
+  // loader above fills ctCache (signed rows in the picked sort
+  // order, each paired with its work-order doc, plus the CRM
+  // email/name index) and calls this; the tab search calls it
+  // directly. The sort select still routes through loadContracts,
+  // exactly as before.
+  var ctCache = null;
+  function renderContracts() {
+    var box = $("ad-contracts-list");
+    if (!box || !ctCache) return;
+    var byEmail = ctCache.byEmail, byName = ctCache.byName;
+    var pairs = ctCache.pairs.filter(function (pair) {
+      var q = pair.it.q;
+      return pgSearchOk(pgListSearch.contracts, [q.customerName, q.service, q.customerEmail, q.contact, q.address, q.signedName]);
+    });
+    box.innerHTML = "";
             var ctBar = pgSortBar("ad-ct-sort", "Sort contracts", CT_SORTS, ctSort);
             box.appendChild(ctBar);
             var ctSortSel = ctBar.querySelector("#ad-ct-sort");
@@ -7907,7 +8046,9 @@
               try { localStorage.setItem("pgCtSort", ctSort); } catch (e) {}
               loadContracts();
             });
-            signed.forEach(function (it, ix) {
+            if (!pairs.length) { box.insertAdjacentHTML("beforeend", pgSearchEmptyMsg("contracts", pgListSearch.contracts)); return; }
+            pairs.forEach(function (pair) {
+              var it = pair.it;
               var q = it.q;
               var email = (/@/.test(q.contact || "") ? q.contact : "") || q.customerEmail || "";
               var custId = (email && byEmail[String(email).toLowerCase()]) || byName[String(q.customerName || "").toLowerCase()] || "";
@@ -7915,7 +8056,7 @@
               var sd = sdMs ? new Date(sdMs).toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" }) : "";
               var paid = !!q.paidAt;
               var due = Number(q.amountDueNow) || 0;
-              var wo = wos[ix] && wos[ix].exists ? wos[ix].data() : null;
+              var wo = pair.wo;
               var nv = "";
               if (wo && wo.scheduledFor) {
                 var nms = tsMs(wo.scheduledFor);
@@ -7962,10 +8103,6 @@
                 b.textContent = show ? "Hide details" : "Quote details";
               });
             });
-          });
-        }).catch(function () { box.innerHTML = '<p style="color:var(--faint)">Contracts could not load just now.</p>'; });
-      },
-      function () { box.innerHTML = '<p style="color:var(--faint)">Contracts could not load just now.</p>'; });
   }
 
   // v110 sort for the Vendors list (persisted like pgWoSort).
@@ -7992,6 +8129,12 @@
         venRows.push({ id: d.id, v: v, st: st });
       });
       if (!venRows.length) { box.innerHTML = '<p style="color:var(--faint)">No vendors registered yet.</p>'; return; }
+      // v123: tab search narrows the bench in memory (this loader is
+      // replayed from the liveOn cache on each keystroke, no reads).
+      if (pgListSearch.vendors.trim()) {
+        venRows = venRows.filter(function (item) { var v = item.v; return pgSearchOk(pgListSearch.vendors, [v.business, v.name, v.phone, v.email, (v.areas || []).join(", "), (v.services || []).join(", "), item.st]); });
+        if (!venRows.length) { box.innerHTML = pgSearchEmptyMsg("vendors", pgListSearch.vendors); return; }
+      }
       venRows.sort(function (a, b) {
         function venNewestFirst(x, y) { return tsMs(y.v.createdAt) - tsMs(x.v.createdAt); }
         function venName(r) { return String(r.v.business || r.v.name || "").toLowerCase(); }
@@ -9559,6 +9702,11 @@
       return st !== "archived" && st !== "rejected";
     });
     if (!rows.length) { box.innerHTML = '<p style="color:var(--faint)">No vendors registered yet.</p>'; return; }
+    // v123: tab search narrows the progress list in memory.
+    if (pgListSearch.vprogress.trim()) {
+      rows = rows.filter(function (r) { var v = r.v; return pgSearchOk(pgListSearch.vprogress, [v.name, v.business, v.phone, v.email, (v.areas || []).join(", "), (v.services || []).join(", "), vStatus(v)]); });
+      if (!rows.length) { box.innerHTML = pgSearchEmptyMsg("vendors", pgListSearch.vprogress); return; }
+    }
     rows.sort(function (a, b) {
       // v110: Edwin's sort pick (ad-vp-sort, persisted in pgVpSort).
       if (vpSort === "name") return vpLabel(a.v).localeCompare(vpLabel(b.v));
