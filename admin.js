@@ -7730,18 +7730,71 @@
      contract stays on file in Contracts. */
   var rpPlansRows = [];
   function rpPlanByIdx(idx) { return rpPlansRows[Number(idx)] || null; }
+  /* v124 fix (Edwin, Dec 4, 2026): the old delete relied on the
+     browser's confirm() dialog, which some phone webviews swallow, so
+     the button looked dead; and it only deleted work orders, so any
+     plan that also comes from a signed quote popped right back on the
+     next render. Delete is now a two-step tap on the button itself
+     (no dialog), removes the plan's recurring work orders, AND flags
+     the signed quote planHidden so the row stays gone. The signed
+     contract itself stays on file in Contracts. The arm is keyed by
+     customer name so a live re-render can never point the second tap
+     at a different plan. */
+  var rpDelArm = { key: "", at: 0 };
   function rpDeletePlan(idx) {
-    if (!vdCanEdit()) return;
+    if (!vdCanEdit()) { alert("Your account does not have permission to delete plans."); return; }
     var p = rpPlanByIdx(idx);
     if (!p) return;
-    if (!p.wos.length) { alert("This plan has no work orders to delete yet."); return; }
-    if (!confirm("Delete " + p.name + "'s recurring plan? This removes its recurring work orders from the board. The signed contract stays on file. This cannot be undone.")) return;
-    var batch = db.batch();
-    p.wos.forEach(function (r) { batch.delete(db.collection("work_orders").doc(r.id)); });
-    batch.commit().then(function () {
+    var key = String(p.name || "").toLowerCase();
+    var now = Date.now();
+    if (rpDelArm.key !== key || now - rpDelArm.at > 6000) {
+      rpDelArm = { key: key, at: now };
+      var el = document.querySelector('[data-rpdel="' + idx + '"]');
+      if (el) { el.textContent = "Tap again to confirm delete"; el.style.color = "#e5484d"; el.style.borderColor = "#e5484d"; }
+      return;
+    }
+    rpDelArm = { key: "", at: 0 };
+    var jobs = [];
+    if (p.wos.length) {
+      var batch = db.batch();
+      p.wos.forEach(function (r) { batch.delete(db.collection("work_orders").doc(r.id)); });
+      jobs.push(batch.commit());
+    }
+    if (p.quoteId) {
+      jobs.push(db.collection("customer_quotes").doc(p.quoteId).update({
+        planHidden: true,
+        planHiddenAt: firebase.firestore.FieldValue.serverTimestamp(),
+        updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+      }));
+    }
+    if (!jobs.length) { alert("Nothing on file to delete for this plan."); return; }
+    Promise.all(jobs).then(function () {
       logActivity("Deleted recurring plan: " + p.name);
       loadRecurringPlans();
     }).catch(function (e) { alert("Could not delete plan: " + (e.message || e)); });
+  }
+  /* v124 (Edwin, Dec 4, 2026): plans can change frequency. The pick
+     is stored as planFreq on the plan's primary work order (or on the
+     signed quote when the plan has no work order yet) and wins over
+     the derived frequency everywhere the step math runs. */
+  function rpSetFreq(idx, value) {
+    if (!vdCanEdit()) { alert("Your account does not have permission to change plans."); return; }
+    var p = rpPlanByIdx(idx);
+    if (!p || !value) return;
+    var upd = { planFreq: value, updatedAt: firebase.firestore.FieldValue.serverTimestamp() };
+    var job = null;
+    if (p.primaryWoId) job = db.collection("work_orders").doc(p.primaryWoId).update(upd);
+    else if (p.quoteId) job = db.collection("customer_quotes").doc(p.quoteId).update(upd);
+    if (!job) { alert("This plan has no record on file to save the frequency to yet."); return; }
+    job.then(function () {
+      logActivity("Changed plan frequency to " + value + ": " + p.name);
+      loadRecurringPlans();
+    }).catch(function (e) { alert("Could not save frequency: " + (e.message || e)); });
+  }
+  function rpFreqOptions(sel) {
+    return ["Weekly", "Biweekly", "Monthly"].map(function (f) {
+      return '<option value="' + f + '"' + (f === sel ? " selected" : "") + ">" + f + "</option>";
+    }).join("");
   }
   function rpMarkNextDone(idx) {
     if (!vdCanEdit()) return;
@@ -7767,7 +7820,9 @@
     rpChangeBound = true;
     document.addEventListener("change", function (ev) {
       var inp = ev.target;
-      if (!inp || !inp.classList || !inp.classList.contains("rp-date-input")) return;
+      if (!inp || !inp.classList) return;
+      if (inp.classList.contains("rp-freq-select")) { rpSetFreq(inp.getAttribute("data-rpfreq"), inp.value); return; }
+      if (!inp.classList.contains("rp-date-input")) return;
       rpSaveDate(inp.getAttribute("data-rpidx"), inp.getAttribute("data-rpwhich"), inp.value);
     });
   }
@@ -7839,16 +7894,19 @@
       var p = planFor(w.customerName || w.customer || "");
       p.wos.push({ id: d.id, w: w });
       if (!p.freq) p.freq = rpFreqLabel(w, null);
+      if (!p.freqOverride && w.planFreq) p.freqOverride = w.planFreq;
       if (!p.service && w.title) p.service = w.title;
     });
     if (rpCqSnap) rpCqSnap.forEach(function (d) {
       var q = d.data() || {};
       if (q.status !== "signed") return;
+      if (q.planHidden === true) return;
       var recurringQuote = /biweekly|bi-weekly|weekly|monthly|recurring/i.test(String(q.service || "")) || q.perVisitTotal != null;
       if (!recurringQuote) return;
       var p = planFor(q.customerName || "");
-      if (!p.quote) p.quote = q;
+      if (!p.quote) { p.quote = q; p.quoteId = d.id; }
       if (!p.freq) p.freq = rpFreqLabel(null, q);
+      if (!p.freqOverride && q.planFreq) p.freqOverride = q.planFreq;
       if (!p.service && q.service) p.service = q.service;
     });
     var rows = Object.keys(plans).map(function (k) { return plans[k]; }).filter(function (p) { return p.wos.length || p.quote; });
@@ -7857,6 +7915,7 @@
     if (!rows.length) { box.innerHTML = '<p style="color:var(--faint)">No recurring plans yet. When a customer signs a recurring plan, or a recurring work order is created, it shows up here.</p>'; return; }
     var today = new Date(); today.setHours(0, 0, 0, 0);
     rows.forEach(function (p) {
+      if (p.freqOverride) p.freq = p.freqOverride;
       p.freq = p.freq || "Biweekly";
       var step = rpStepDays(p.freq) * 86400000;
       var nextMs = 0, lastDoneMs = 0, lastDone = false, crew = "", crewPay = "";
@@ -7931,8 +7990,11 @@
         // v120 (Edwin, Nov 30, 2026): the plan's options live inside
         // the opened plan: edit the dates above, mark the next visit
         // done, or delete the plan.
-        '<div class="rp-actions" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px">' +
+        '<div class="rp-actions" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;align-items:end">' +
         (p.primaryWoId && p.nextMs ? '<button type="button" class="btn btn-gold btn-sm" data-rpdone="' + idx + '">Next visit done</button>' : "") +
+        // v124: frequency changer sits next to Delete; changing it
+        // saves right away, same as the date calendars.
+        '<label style="font-size:.8rem">Plan frequency<br><select class="rp-freq-select" data-rpfreq="' + idx + '" aria-label="Plan frequency">' + rpFreqOptions(p.freq) + '</select></label>' +
         '<button type="button" class="btn btn-ghost btn-sm" data-rpdel="' + idx + '">Delete plan</button>' +
         '</div>' +
         '</div>';
