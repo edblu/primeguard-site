@@ -7436,7 +7436,7 @@
       ", valid until " + fmtFollowDate(docData.expiresAt) + ".\n\n" +
       "Review and sign here: " + link + "\n\n" +
       "You can pay in full, or put 20% down to schedule and pay the rest when the job is done.\n\n" +
-      "Questions? Call us at (786) 422-9674.\n\n" +
+      "Questions? Call us at (305) 930-1922.\n\n" +
       "PrimeGuard Preservation LLC";
     var mailto = "mailto:" + encodeURIComponent(docData.customerEmail || "") +
       "?subject=" + encodeURIComponent(subject) + "&body=" + encodeURIComponent(body);
@@ -8374,7 +8374,7 @@
       "2. Click \"Continue with Google\" and sign in with this email address (" + email + ")\n" +
       "3. Your staff access activates automatically.\n" +
       "Note: PrimeGuard systems record account activity for operations and security.\n\n" +
-      "Questions? Call Edwin at (786) 422-9674.\n\n- PrimeGuard Preservation LLC";
+      "Questions? Call Edwin at (305) 930-1922.\n\n- PrimeGuard Preservation LLC";
   }
   $("ad-inviteform").addEventListener("submit", function (e) {
     e.preventDefault();

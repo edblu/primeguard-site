@@ -68,7 +68,7 @@
   }
   function notFound() {
     message('<h1 class="qs-title">We could not find this quote</h1>' +
-      '<p class="qs-meta">The link may be incomplete. Call us at (786) 422-9674 and we will sort it out.</p>');
+      '<p class="qs-meta">The link may be incomplete. Call us at (305) 930-1922 and we will sort it out.</p>');
   }
 
   if (!cfg || !cfg.apiKey || !id || typeof firebase === "undefined") { notFound(); return; }
@@ -85,13 +85,13 @@
     if (quote.status !== "sent") { notFound(); return; }
     if (quote.expiresAt && String(quote.expiresAt) < todayKey()) {
       message('<h1 class="qs-title">This quote has expired</h1>' +
-        '<p class="qs-meta">Call us at (786) 422-9674 and we will refresh it for you.</p>');
+        '<p class="qs-meta">Call us at (305) 930-1922 and we will refresh it for you.</p>');
       return;
     }
     renderForm(quote);
   }).catch(function () {
     message('<h1 class="qs-title">Something went wrong</h1>' +
-      '<p class="qs-meta">We could not load this quote. Call us at (786) 422-9674 and we will sort it out.</p>');
+      '<p class="qs-meta">We could not load this quote. Call us at (305) 930-1922 and we will sort it out.</p>');
   });
 
   // ---- Payment panel (Zelle to the PrimeGuard office email) ----
@@ -133,7 +133,7 @@
       '<p class="qs-meta">Please pay by <strong>Zelle</strong> to PrimeGuard Preservation LLC at:</p>' +
       '<p class="qs-meta" style="font-size:1.15em"><strong>primeguardllc.office@pgpbiz.com</strong></p>' +
       '<p class="qs-meta">Open Zelle in your banking app, send <strong>' + esc(money(d.due)) + '</strong> to that email, and put your name in the memo. As soon as we see it, we confirm your start date.</p>' +
-      '<p class="qs-meta">No Zelle? Call us at (786) 422-9674 and we will set up another way to pay.</p>' +
+      '<p class="qs-meta">No Zelle? Call us at (305) 930-1922 and we will set up another way to pay.</p>' +
       '</div>';
   }
 
@@ -320,7 +320,7 @@
         wirePay(q);
       }).catch(function () {
         btn.disabled = false; btn.textContent = "Sign quote";
-        err.textContent = "We could not save your signature. Check your connection and try again, or call us at (786) 422-9674.";
+        err.textContent = "We could not save your signature. Check your connection and try again, or call us at (305) 930-1922.";
         show(err);
       });
     });
@@ -339,7 +339,7 @@
         : (d.dep ? "20% deposit" : "Full payment") +
           (paidReturn === "1" ? "" : " · " + esc(money(d.due)) + " due now")) + ".</p>" +
       payPanelHtml(q, paidReturn) +
-      '<p class="qs-help" style="text-align:left">Questions? Call us at (786) 422-9674.</p>';
+      '<p class="qs-help" style="text-align:left">Questions? Call us at (305) 930-1922.</p>';
     show(s);
     if (paidReturn !== "1") wirePay(q);
   }

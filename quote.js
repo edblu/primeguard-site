@@ -625,7 +625,7 @@
       }
       var done = function () {
         if (instant) {
-          $("qdoneMsg").textContent = "Request received at your instant price. Our team confirms it and sends your secure payment link. " + CONFIRM_COPY + " Questions? Call us at (786) 422-9674.";
+          $("qdoneMsg").textContent = "Request received at your instant price. Our team confirms it and sends your secure payment link. " + CONFIRM_COPY + " Questions? Call us at (305) 930-1922.";
         }
         if (vres.skipped.length) {
           $("qdoneMsg").textContent = "We'll call you shortly to confirm your exact quote. One heads-up: " + vres.skipped.join(", ") + " was over our 25 MB video limit, so it wasn't attached. Text us a link to it (Google Photos, iCloud, YouTube) anytime and we'll take a look.";

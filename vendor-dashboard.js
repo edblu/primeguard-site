@@ -263,7 +263,7 @@
       st_approved: "APPROVED",
       st_rejected: "NOT APPROVED",
       st_pending: "PENDING REVIEW",
-      banner_rejected: "Your registration was not approved. Contact PrimeGuard at (786) 422-9674 if you think this is a mistake.",
+      banner_rejected: "Your registration was not approved. Contact PrimeGuard at (305) 930-1922 if you think this is a mistake.",
       banner_pending: "Your registration is under review. You'll be able to accept jobs once approved.",
       pill_approved: "✓ Approved",
       pill_review: "Under review",
@@ -644,7 +644,7 @@
       st_approved: "APROBADO",
       st_rejected: "NO APROBADO",
       st_pending: "EN REVISIÓN",
-      banner_rejected: "Tu registro no fue aprobado. Comunícate con PrimeGuard al (786) 422-9674 si crees que es un error.",
+      banner_rejected: "Tu registro no fue aprobado. Comunícate con PrimeGuard al (305) 930-1922 si crees que es un error.",
       banner_pending: "Tu registro está en revisión. Podrás aceptar trabajos en cuanto seas aprobado.",
       pill_approved: "✓ Aprobado",
       pill_review: "En revisión",
@@ -1862,8 +1862,8 @@
     var qr = $("list-qr");
     if (qr) {
       qr.innerHTML = '<div class="vjob" style="max-width:720px"><h3>' + esc(t("ina_h")) + '</h3>' +
-        '<p>' + esc(t("ina_call")) + ' <a href="tel:+17864229674">(786) 422-9674</a>.</p>' +
-        '<p style="color:var(--muted)">' + esc(t("ina_h_alt")) + '. ' + esc(t("ina_call_alt")) + ' (786) 422-9674.</p></div>';
+        '<p>' + esc(t("ina_call")) + ' <a href="tel:+13059301922">(305) 930-1922</a>.</p>' +
+        '<p style="color:var(--muted)">' + esc(t("ina_h_alt")) + '. ' + esc(t("ina_call_alt")) + ' (305) 930-1922.</p></div>';
     }
   }
 

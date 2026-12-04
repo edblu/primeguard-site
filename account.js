@@ -54,7 +54,7 @@
     portal_kicker: "Customer portal", my_account: "My Account",
     hero_lead: "Sign in to see your schedule, upcoming visits, before/after photos, requests and plan details.",
     coming_title: "Online accounts are coming soon",
-    coming_body_html: "One quick call or tap and we take it from there. Reach us at <a href=\"tel:+17864229674\">(786) 422-9674</a>, or leave your details on the contact form and we call you back.",
+    coming_body_html: "One quick call or tap and we take it from there. Reach us at <a href=\"tel:+13059301922\">(305) 930-1922</a>, or leave your details on the contact form and we call you back.",
     welcome_pg: "Welcome to PrimeGuard",
     login_banner_sub: "Log in or create your free account to see your visits, photos and plan.",
     role_customer: "👋 I'm a customer", role_vendor: "🧰 I'm a vendor", role_admin: "Admin dashboard",
@@ -120,9 +120,9 @@
     mp_uploading_short: "Uploading…",
     mp_skipped_note: " Note: {names} was over 25 MB and wasn't attached. Paste a link to it instead.",
     mp_nothing_new: "Nothing new to add.", mp_added: "Added to your request. Thank you!",
-    mp_add_err: "Couldn't add that. Please try again, or call us at (786) 422-9674.",
+    mp_add_err: "Couldn't add that. Please try again, or call us at (305) 930-1922.",
     approve_q: "Approve", decline_q: "Decline",
-    quote_update_err: "Couldn't update that quote. Please call us at (786) 422-9674.",
+    quote_update_err: "Couldn't update that quote. Please call us at (305) 930-1922.",
     quote_count_one: "{n} quote", quote_count_many: "{n} quotes",
     signed_badge: "Signed ✓", awaiting_sig: "Awaiting your signature", review_sign_btn: "Review & sign",
     signed_on: "Signed {date}", pay_full_part: " · Full payment", pay_deposit20: " · 20% deposit", valid_until: "Valid until {date}",
@@ -150,7 +150,7 @@
     step_service: "Service", step_details: "Details", step_review: "Review",
     req_new_title: "New request", req_edit_title: "Edit request",
     rw_h2: "What does your home need?", rw_sub: "Choose a service to see exactly what's included. Then request it right here.",
-    rw_fine_html: "Prefer to talk? Call <a href=\"tel:+17864229674\">(786) 422-9674</a>",
+    rw_fine_html: "Prefer to talk? Call <a href=\"tel:+13059301922\">(305) 930-1922</a>",
     from_word: "from", whats_included: "What's included",
     how_it_works_html: "📌 <strong>How it works:</strong> send your request here → we confirm details &amp; price with you → nothing is scheduled until you approve it.",
     details_label: "Tell us exactly what you want done",
@@ -164,7 +164,7 @@
     back: "Back", back_plain: "← Back", back_services: "← All services", review_btn: "Review →",
     review_h2: "Review your request", requesting_as: "Requesting as",
     send_request: "Send my request", save_changes: "Save changes", sending: "Sending...", saving: "Saving...",
-    send_fine_html: "You pay nothing today. We confirm the details and price with you before anything is scheduled.<br>Prefer to talk? Call <a href=\"tel:+17864229674\">(786) 422-9674</a>",
+    send_fine_html: "You pay nothing today. We confirm the details and price with you before anything is scheduled.<br>Prefer to talk? Call <a href=\"tel:+13059301922\">(305) 930-1922</a>",
     rev_service: "Service", rev_frequency: "Frequency", rev_details: "Details", rev_photos: "Photos", rev_videos: "Videos", rev_video_link: "Video link",
     attached: "{n} attached", rev_from: " (from {price})",
     done_received: "Request received!", done_saved: "Changes saved!",
@@ -201,7 +201,7 @@
     portal_kicker: "Portal del cliente", my_account: "Mi cuenta",
     hero_lead: "Inicia sesión para ver tu calendario, próximas visitas, fotos de antes y después, solicitudes y los detalles de tu plan.",
     coming_title: "Las cuentas en línea llegan pronto",
-    coming_body_html: "Una llamada o un toque y nosotros nos encargamos. Llámanos al <a href=\"tel:+17864229674\">(786) 422-9674</a>, o déjanos tus datos en el formulario de contacto y te llamamos de vuelta.",
+    coming_body_html: "Una llamada o un toque y nosotros nos encargamos. Llámanos al <a href=\"tel:+13059301922\">(305) 930-1922</a>, o déjanos tus datos en el formulario de contacto y te llamamos de vuelta.",
     welcome_pg: "Bienvenido a PrimeGuard",
     login_banner_sub: "Inicia sesión o crea tu cuenta gratis para ver tus visitas, fotos y plan.",
     role_customer: "👋 Soy cliente", role_vendor: "🧰 Soy proveedor", role_admin: "Panel de administración",
@@ -267,9 +267,9 @@
     mp_uploading_short: "Subiendo…",
     mp_skipped_note: " Nota: {names} pesaba más de 25 MB y no se adjuntó. Mejor pega un enlace a ese video.",
     mp_nothing_new: "Nada nuevo para agregar.", mp_added: "Agregado a tu solicitud. ¡Gracias!",
-    mp_add_err: "No se pudo agregar. Inténtalo de nuevo, o llámanos al (786) 422-9674.",
+    mp_add_err: "No se pudo agregar. Inténtalo de nuevo, o llámanos al (305) 930-1922.",
     approve_q: "Aprobar", decline_q: "Rechazar",
-    quote_update_err: "No se pudo actualizar esa cotización. Llámanos al (786) 422-9674.",
+    quote_update_err: "No se pudo actualizar esa cotización. Llámanos al (305) 930-1922.",
     quote_count_one: "{n} cotización", quote_count_many: "{n} cotizaciones",
     signed_badge: "Firmado ✓", awaiting_sig: "Esperando tu firma", review_sign_btn: "Revisar y firmar",
     signed_on: "Firmado el {date}", pay_full_part: " · Pago completo", pay_deposit20: " · Depósito del 20%", valid_until: "Válido hasta el {date}",
@@ -297,7 +297,7 @@
     step_service: "Servicio", step_details: "Detalles", step_review: "Revisión",
     req_new_title: "Nueva solicitud", req_edit_title: "Editar solicitud",
     rw_h2: "¿Qué necesita tu hogar?", rw_sub: "Elige un servicio para ver exactamente qué incluye. Luego pídelo aquí mismo.",
-    rw_fine_html: "¿Prefieres hablar? Llámanos al <a href=\"tel:+17864229674\">(786) 422-9674</a>",
+    rw_fine_html: "¿Prefieres hablar? Llámanos al <a href=\"tel:+13059301922\">(305) 930-1922</a>",
     from_word: "desde", whats_included: "Qué incluye",
     how_it_works_html: "📌 <strong>Cómo funciona:</strong> envía tu solicitud aquí → confirmamos los detalles y el precio contigo → nada se programa hasta que lo apruebes.",
     details_label: "Cuéntanos exactamente qué quieres que hagamos",
@@ -311,7 +311,7 @@
     back: "Atrás", back_plain: "← Atrás", back_services: "← Todos los servicios", review_btn: "Revisar →",
     review_h2: "Revisa tu solicitud", requesting_as: "Solicitando como",
     send_request: "Enviar mi solicitud", save_changes: "Guardar cambios", sending: "Enviando...", saving: "Guardando...",
-    send_fine_html: "Hoy no pagas nada. Confirmamos los detalles y el precio contigo antes de programar nada.<br>¿Prefieres hablar? Llámanos al <a href=\"tel:+17864229674\">(786) 422-9674</a>",
+    send_fine_html: "Hoy no pagas nada. Confirmamos los detalles y el precio contigo antes de programar nada.<br>¿Prefieres hablar? Llámanos al <a href=\"tel:+13059301922\">(305) 930-1922</a>",
     rev_service: "Servicio", rev_frequency: "Frecuencia", rev_details: "Detalles", rev_photos: "Fotos", rev_videos: "Videos", rev_video_link: "Enlace de video",
     attached: "{n} adjuntos", rev_from: " (desde {price})",
     done_received: "¡Solicitud recibida!", done_saved: "¡Cambios guardados!",
@@ -1229,7 +1229,7 @@
         lines.push("DTEND:" + z(new Date(ev.date.getTime() + 90 * 60000)));
         lines.push("SUMMARY:" + escT("PrimeGuard visit: " + (w.category || w.title || "Service")));
         if (w.address) lines.push("LOCATION:" + escT(w.address));
-        lines.push("DESCRIPTION:" + escT("Your PrimeGuard service visit. Crew: " + (w.vendorBusiness || "PrimeGuard") + ". Questions? Call (786) 422-9674."));
+        lines.push("DESCRIPTION:" + escT("Your PrimeGuard service visit. Crew: " + (w.vendorBusiness || "PrimeGuard") + ". Questions? Call (305) 930-1922."));
         lines.push("END:VEVENT");
       });
     });

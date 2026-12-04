@@ -9,8 +9,8 @@
    ============================================================ */
 
 window.SITE_CONFIG = {
-  phoneDisplay: "(786) 422-9674",          // shown to visitors
-  phoneHref: "tel:+17864229674",           // click-to-call link
+  phoneDisplay: "(305) 930-1922",          // shown to visitors
+  phoneHref: "tel:+13059301922",           // click-to-call link
   email: "primeguardllc.office@pgpbiz.com", // shown + used by the form
   hours: "Mon-Fri, 8:00\u00A0AM - 5:00\u00A0PM · Sat, 8:00\u00A0AM - 12:00\u00A0PM",
   serviceArea: "Miami-Dade & Broward Counties, FL",
