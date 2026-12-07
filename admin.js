@@ -3545,18 +3545,26 @@
           rows.push({ ms: custDateMs(entry.visitDate) || custDateMs(entry.completedAt) || tsMs(w.createdAt), wid: wid, entry: entry, key: key });
         });
       } else {
-        rows.push({ ms: tsMs(w.createdAt), wid: wid, entry: null, key: "" });
+        var woKey = wid + ":wo";
+        custVisitRows[woKey] = { wid: wid, entry: null };
+        rows.push({ ms: custDateMs(w.serviceDate) || custDateMs(w.scheduledFor) || custDateMs(w.planLastDone) || tsMs(w.updatedAt) || tsMs(w.createdAt), wid: wid, entry: null, key: woKey });
       }
     });
     rows.sort(function (a, b) { return custHistSort === "new" ? b.ms - a.ms : a.ms - b.ms; });
     box.innerHTML = rows.map(function (r) {
       var w = found[r.wid];
       if (!r.entry) {
-        var whenMs = tsMs(w.createdAt);
-        return '<div class="sr-comment"><strong>' + esc(w.title || "Work order") + "</strong><span>" +
-          esc(String(w.status || "").replace(/_/g, " ")) +
+        var whenMs = r.ms;
+        var woMediaSet = {};
+        (Array.isArray(w.photos) ? w.photos : []).concat(Array.isArray(w.beforePhotos) ? w.beforePhotos : [], Array.isArray(w.afterPhotos) ? w.afterPhotos : []).forEach(function (u) { if (typeof u === "string" && /^https?:\/\//i.test(u)) woMediaSet[u] = true; });
+        var woPhotoCount = Object.keys(woMediaSet).length;
+        var woStatusWord = (w.status === "review" || w.status === "done") ? "Completed" : String(w.status || "").replace(/_/g, " ");
+        return '<div class="sr-comment" data-custvisit="' + esc(r.key) + '" role="button" tabindex="0" title="View this visit" style="cursor:pointer"><strong>' + esc(w.title || "Work order") + "</strong><span>" +
+          esc(woStatusWord) +
           (whenMs ? " · " + esc(new Date(whenMs).toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" })) : "") +
-          (w.vendorBusiness ? " · " + esc(w.vendorBusiness) : "") + "</span>" +
+          (w.vendorBusiness ? " · " + esc(w.vendorBusiness) : "") +
+          " \u00b7 " + woPhotoCount + (woPhotoCount === 1 ? " photo" : " photos") +
+          ' <span style="color:var(--gold-bright);font-weight:700">View ›</span></span>' +
           (w.details ? "<p>" + esc(hlExcerpt(w.details)) + "</p>" : "") + "</div>";
       }
       var e = r.entry;
@@ -3584,7 +3592,17 @@
     var rec = custVisitRows[key];
     if (!rec || !custHistFound) return;
     var w = custHistFound[rec.wid] || {};
-    var e = rec.entry || {};
+    var e = rec.entry || {
+      visitDate: w.serviceDate || w.scheduledFor || w.planLastDone || w.completedAt || w.updatedAt || w.createdAt || "",
+      vendorBusiness: w.vendorBusiness || "",
+      photos: Array.isArray(w.photos) ? w.photos : [],
+      beforePhotos: Array.isArray(w.beforePhotos) ? w.beforePhotos : [],
+      afterPhotos: Array.isArray(w.afterPhotos) ? w.afterPhotos : [],
+      videos: Array.isArray(w.videos) ? w.videos : [],
+      beforeVideos: Array.isArray(w.beforeVideos) ? w.beforeVideos : [],
+      afterVideos: Array.isArray(w.afterVideos) ? w.afterVideos : [],
+      note: ""
+    };
     ensurePgVmModal();
     var vMs = custDateMs(e.visitDate) || custDateMs(e.completedAt);
     var dateStr = vMs ? new Date(vMs).toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" }) : "";
