@@ -7327,9 +7327,14 @@
       '</div>';
   }
 
-  function cqItemRowHtml(label, amount) {
+  // v130: every line item can carry a regular price (`was`). On the
+  // sign page the regular price shows struck through next to what the
+  // customer actually pays, per line and on the total, so a discount
+  // is visible instead of buried in the notes (Edwin, Dec 7, 2026).
+  function cqItemRowHtml(label, amount, was) {
     return '<div class="cq-item" style="display:flex;gap:8px;align-items:center;margin-bottom:8px">' +
       '<input type="text" class="cq-item-label" placeholder="What is included" value="' + esc(label || "") + '" style="flex:1;min-width:0">' +
+      '<input type="number" class="cq-item-was" min="0" step="0.01" inputmode="decimal" placeholder="Regular" title="Regular price (shows struck through if higher)" value="' + (was != null && was !== "" ? esc(was) : "") + '" style="width:110px;flex:none">' +
       '<input type="number" class="cq-item-amount" min="0" step="0.01" inputmode="decimal" placeholder="0" value="' + (amount != null && amount !== "" ? esc(amount) : "") + '" style="width:130px;flex:none">' +
       '<button type="button" class="mini danger" data-cq-remove aria-label="Remove line item">×</button></div>';
   }
@@ -7411,7 +7416,7 @@
       var row = b.closest(".cq-item");
       if (!row) return;
       if ($("cq-items").querySelectorAll(".cq-item").length > 1) row.remove();
-      else { row.querySelector(".cq-item-label").value = ""; row.querySelector(".cq-item-amount").value = ""; }
+      else { row.querySelector(".cq-item-label").value = ""; row.querySelector(".cq-item-amount").value = ""; row.querySelector(".cq-item-was").value = ""; }
       cqRecalc();
     });
     // Prefill optional add-ons from the vendor's on-site scan (Oct 19):
@@ -7540,7 +7545,8 @@
     Array.prototype.forEach.call(document.querySelectorAll("#cq-items .cq-item"), function (row) {
       var label = row.querySelector(".cq-item-label").value.trim();
       var amount = Math.round((parseFloat(row.querySelector(".cq-item-amount").value) || 0) * 100) / 100;
-      if (label || amount) items.push({ label: label || "Service", amount: amount });
+      var was = Math.round((parseFloat(row.querySelector(".cq-item-was").value) || 0) * 100) / 100;
+      if (label || amount) { var it = { label: label || "Service", amount: amount }; if (was > amount) it.was = was; items.push(it); }
     });
     var addons = [];
     Array.prototype.forEach.call(document.querySelectorAll("#cq-addons .cq-addon"), function (row) {
@@ -7703,6 +7709,156 @@
     if (!out) out = '<div class="q94-full">Total <strong>' + esc(cqMoney(total)) + "</strong></div>";
     return out;
   }
+  // v129 (Edwin, Dec 7, 2026): manual price editing on an EXISTING
+  // customer quote. The awaiting list gets an "Edit prices" button that
+  // opens the quote in the builder modal with every line item, add-on,
+  // recommendation and the notes prefilled. Saving updates the SAME
+  // quote doc, total recomputed from the line items, so the customer
+  // sees the corrected numbers on the same sign link. Before this,
+  // prices on a sent quote could not be changed at all without
+  // building a brand-new quote.
+  function openQuoteEditor(cqId) {
+    var row = null;
+    for (var i = 0; i < cqAwaitingRows.length; i++) { if (cqAwaitingRows[i].id === cqId) { row = cqAwaitingRows[i]; break; } }
+    if (!row) return;
+    var q = row.q;
+    cqCtx = null; cqWoMode = false;
+    $("cqBody").innerHTML = '<h3 id="cqTitle">Edit quote: ' + esc(q.customerName || "Customer") + '</h3>' +
+      '<p class="sr-faint" style="margin-bottom:14px">Change any price or line, then save. The total updates from the line items, and the customer sees the changes on the same sign link.</p>' +
+      '<form id="cqEditForm" class="aform">' +
+      '<div class="row2"><label>Customer name<input type="text" id="ce-name" value="' + esc(q.customerName || "") + '" required></label>' +
+      '<label>Contact (phone · email)<input type="text" id="ce-contact" value="' + esc(q.customerContact || "") + '"></label></div>' +
+      '<div class="row2"><label>Service address<input type="text" id="ce-address" value="' + esc(q.address || "") + '"></label>' +
+      '<label>Service<input type="text" id="ce-service" value="' + esc(q.service || "") + '"></label></div>' +
+      '<label style="margin-bottom:6px">Line items (what the customer sees)</label>' +
+      '<div id="ce-items"></div>' +
+      '<button type="button" class="mini" id="ce-add-item">Add line</button>' +
+      '<label style="margin:14px 0 6px">Optional add-ons <span style="font-weight:400;color:var(--m-faint,#999)">(the customer can add these on the sign page; not in the total unless they pick them)</span></label>' +
+      '<div id="ce-addons"></div>' +
+      '<button type="button" class="mini" id="ce-add-addon">Add add-on</button>' +
+      '<div id="ce-math" style="margin:16px 0;padding:14px 16px;border:1px solid rgba(255,255,255,.1);border-radius:12px;font-size:.95rem"></div>' +
+      '<div style="margin:18px 0;padding:16px;border:1px solid rgba(201,162,39,.45);border-radius:12px;background:rgba(201,162,39,.06)">' +
+      '<label style="margin:0 0 4px;font-size:1rem">Recommendations <span style="font-weight:400;color:var(--m-faint,#999)">(separate from the quote; the customer sees these below the total on the sign page)</span></label>' +
+      '<div id="ce-rec-presets" style="display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 10px">' +
+      CQ_REC_PRESETS.map(function (p, i) { return '<button type="button" class="mini" data-cq-rec-preset="' + i + '">+ ' + esc(p.label) + '</button>'; }).join("") +
+      '</div>' +
+      '<div id="ce-recs"></div>' +
+      '<button type="button" class="mini" id="ce-add-rec">Add recommendation</button>' +
+      '</div>' +
+      '<label style="margin:6px 0 6px">Notes for the customer (optional)<input type="text" id="ce-notes" value="' + esc(q.notes || "") + '"></label>' +
+      '<p class="aerr hidden" id="ce-err"></p>' +
+      '<div class="sr-actions"><button class="btn btn-gold" type="submit" id="ce-save">Save changes</button>' +
+      '<button class="btn" type="button" id="ce-cancel">Cancel</button></div>' +
+      '</form>';
+    $("cqModal").classList.remove("hidden");
+    document.body.style.overflow = "hidden";
+    function ceAppend(containerId, html) {
+      var d = document.createElement("div");
+      d.innerHTML = html;
+      $(containerId).appendChild(d.firstChild);
+    }
+    function ceRecalc() {
+      var total = 0;
+      Array.prototype.forEach.call(document.querySelectorAll("#ce-items .cq-item"), function (r) {
+        total += parseFloat(r.querySelector(".cq-item-amount").value) || 0;
+      });
+      total = Math.round(total * 100) / 100;
+      $("ce-math").innerHTML = "Customer total <strong>" + esc(cqMoney(total)) + '</strong> <span style="color:var(--m-faint,#999)">(line items only; add-ons and recommendations are not in the total)</span>';
+    }
+    var startItems = (Array.isArray(q.items) && q.items.length) ? q.items : [{ label: q.service || "Service", amount: q.total || "" }];
+    startItems.forEach(function (it) { ceAppend("ce-items", cqItemRowHtml(it.label || "", it.amount != null ? it.amount : "", it.was != null ? it.was : "")); });
+    (Array.isArray(q.addons) ? q.addons : []).forEach(function (a) { ceAppend("ce-addons", cqAddonRowHtml(a.label || "", a.amount != null ? a.amount : "")); });
+    (Array.isArray(q.recommendations) ? q.recommendations : []).forEach(function (r) { if (r && r.label) ceAppend("ce-recs", cqRecRowHtml(r.label, r.why || "", r.price || "")); });
+    $("ce-add-item").addEventListener("click", function () { ceAppend("ce-items", cqItemRowHtml("", "")); ceRecalc(); });
+    $("ce-add-addon").addEventListener("click", function () { ceAppend("ce-addons", cqAddonRowHtml("", "")); });
+    $("ce-add-rec").addEventListener("click", function () { ceAppend("ce-recs", cqRecRowHtml("", "", "")); });
+    $("ce-rec-presets").addEventListener("click", function (e) {
+      var b = e.target && e.target.closest ? e.target.closest("[data-cq-rec-preset]") : null;
+      if (!b) return;
+      var p = CQ_REC_PRESETS[parseInt(b.getAttribute("data-cq-rec-preset"), 10)];
+      if (p) ceAppend("ce-recs", cqRecRowHtml(p.label, p.why, ""));
+    });
+    $("ce-items").addEventListener("input", ceRecalc);
+    $("ce-items").addEventListener("click", function (e) {
+      var b = e.target && e.target.closest ? e.target.closest("[data-cq-remove]") : null;
+      if (!b) return;
+      var r = b.closest(".cq-item");
+      if (!r) return;
+      if ($("ce-items").querySelectorAll(".cq-item").length > 1) r.remove();
+      else { r.querySelector(".cq-item-label").value = ""; r.querySelector(".cq-item-amount").value = ""; r.querySelector(".cq-item-was").value = ""; }
+      ceRecalc();
+    });
+    $("ce-addons").addEventListener("click", function (e) {
+      var b = e.target && e.target.closest ? e.target.closest("[data-cq-addon-remove]") : null;
+      if (!b) return;
+      var r = b.closest(".cq-addon");
+      if (r) r.remove();
+    });
+    $("ce-recs").addEventListener("click", function (e) {
+      var b = e.target && e.target.closest ? e.target.closest("[data-cq-rec-remove]") : null;
+      if (!b) return;
+      var r = b.closest(".cq-rec");
+      if (r) r.remove();
+    });
+    $("ce-cancel").addEventListener("click", closeCustomerQuoteBuilder);
+    $("cqEditForm").addEventListener("submit", function (e) { saveQuoteEdits(e, cqId); });
+    ceRecalc();
+  }
+
+  function saveQuoteEdits(e, cqId) {
+    e.preventDefault();
+    var err = $("ce-err"); err.classList.add("hidden");
+    function fail(msg) { err.textContent = msg; err.classList.remove("hidden"); }
+    var name = $("ce-name").value.trim();
+    if (!name) { fail("Customer name is required."); return; }
+    var items = [];
+    Array.prototype.forEach.call(document.querySelectorAll("#ce-items .cq-item"), function (row) {
+      var label = row.querySelector(".cq-item-label").value.trim();
+      var amount = Math.round((parseFloat(row.querySelector(".cq-item-amount").value) || 0) * 100) / 100;
+      var was = Math.round((parseFloat(row.querySelector(".cq-item-was").value) || 0) * 100) / 100;
+      if (label || amount) { var it = { label: label || "Service", amount: amount }; if (was > amount) it.was = was; items.push(it); }
+    });
+    var addons = [];
+    Array.prototype.forEach.call(document.querySelectorAll("#ce-addons .cq-addon"), function (row) {
+      var label = row.querySelector(".cq-addon-label").value.trim();
+      var amount = Math.round((parseFloat(row.querySelector(".cq-addon-amount").value) || 0) * 100) / 100;
+      if (label && amount > 0) addons.push({ label: label, amount: amount });
+    });
+    var recommendations = [];
+    Array.prototype.forEach.call(document.querySelectorAll("#ce-recs .cq-rec"), function (row) {
+      var label = row.querySelector(".cq-rec-label").value.trim();
+      var why = row.querySelector(".cq-rec-why").value.trim();
+      var price = row.querySelector(".cq-rec-price").value.trim();
+      if (label) recommendations.push({ label: label, why: why, price: price });
+    });
+    var total = Math.round(items.reduce(function (s, it) { return s + it.amount; }, 0) * 100) / 100;
+    if (!items.length || total <= 0) { fail("Add at least one line item with an amount."); return; }
+    var contact = $("ce-contact").value.trim();
+    var patch = {
+      customerName: name,
+      customerContact: contact,
+      customerEmail: cqParseEmail(contact),
+      address: $("ce-address").value.trim(),
+      service: $("ce-service").value.trim(),
+      items: items,
+      addons: addons,
+      recommendations: recommendations,
+      total: total,
+      notes: $("ce-notes").value.trim()
+    };
+    var btn = $("ce-save"); btn.disabled = true; btn.textContent = "Saving…";
+    db.collection("customer_quotes").doc(cqId).update(patch).then(function () {
+      logActivity("Edited quote prices for " + name);
+      closeCustomerQuoteBuilder();
+      if (typeof renderAwaitingQuoteList === "function") renderAwaitingQuoteList();
+    }).catch(function (e2) {
+      fail("Could not save: " + (e2.message || e2));
+    }).finally(function () {
+      var b2 = $("ce-save");
+      if (b2) { b2.disabled = false; b2.textContent = "Save changes"; }
+    });
+  }
+
   function renderAwaitingQuoteList() {
     var pbox = $("ad-cq-pending-list");
     if (!pbox) return;
@@ -7777,6 +7933,7 @@
           cqDetailHtml(q) +
           (metaBits.length ? '<div class="q94-meta">' + metaBits.join(" · ") + '</div>' : "") +
           '<div class="q94-actions"><button type="button" class="mini" data-cqcopylink="' + esc(link) + '">Copy sign link</button>' +
+          (vdCanEdit() ? '<button type="button" class="mini" data-cqedit="' + it.id + '">Edit prices</button>' : "") +
           (vdCanEdit() ? '<button type="button" class="mini" style="border-color:#a33;color:#e88" data-cqdel="' + it.id + '">Delete</button>' : "") +
           '<span class="q94-status-text">' + statusText + '</span></div>' +
         '</div>' : "");
@@ -7789,6 +7946,9 @@
         if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(link).then(done).catch(done);
         else done();
       });
+    });
+    pbox.querySelectorAll("[data-cqedit]").forEach(function (b) {
+      b.addEventListener("click", function () { openQuoteEditor(b.getAttribute("data-cqedit")); });
     });
   }
   function deleteCustomerQuote(id) {
