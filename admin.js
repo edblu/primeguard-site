@@ -7369,8 +7369,9 @@
       '<div id="cq-addons"></div>' +
       '<button type="button" class="mini" id="cq-add-addon">Add add-on</button>' +
       '<div class="row2" style="margin-top:14px"><label>Discount % (optional)<input type="number" id="cq-disc" min="0" max="100" step="0.5" inputmode="decimal" placeholder="0"></label>' +
-      '<label>Tax %<input type="number" id="cq-tax" min="0" max="100" step="0.25" inputmode="decimal" value="7"></label></div>' +
-      '<p class="sr-faint" style="margin:4px 0 0">Tax default is Miami-Dade 7%. Set either number by hand; the quote shows the original price, the discount, the tax, and the out-the-door total.</p>' +
+      '<label>Tax county<select id="cq-county">' + cqCountyOptions("Miami-Dade") + '</select></label></div>' +
+      '<div class="row2"><label>Tax %<input type="number" id="cq-tax" min="0" max="100" step="0.25" inputmode="decimal" value="7"></label><span></span></div>' +
+      '<p class="sr-faint" style="margin:4px 0 0">Pick the county and the tax rate fills in (2026 Florida rates). You can still type any rate by hand. The quote shows the original price, the discount, the tax, and the out-the-door total.</p>' +
       '<div id="cq-math" style="margin:16px 0;padding:14px 16px;border:1px solid rgba(255,255,255,.1);border-radius:12px;font-size:.95rem"></div>' +
       // v128: Recommendations section, visually separate from the quote,
       // sitting under the total. Saved as `recommendations` on the quote
@@ -7393,6 +7394,7 @@
     var cqVendorEl = $("cq-vendor");
     if (cqVendorEl) cqVendorEl.addEventListener("input", cqRecalc);
     ["cq-disc", "cq-tax"].forEach(function (id) { var el = $(id); if (el) el.addEventListener("input", cqRecalc); });
+    cqWireCounty("cq-county", "cq-tax", cqRecalc);
     $("cq-add-item").addEventListener("click", function () {
       var div = document.createElement("div");
       div.innerHTML = cqItemRowHtml("", "");
@@ -7477,6 +7479,31 @@
       total += parseFloat(row.querySelector(".cq-item-amount").value) || 0;
     });
     return Math.round(total * 100) / 100;
+  }
+  // v132 (Edwin, Dec 7, 2026): tax follows the county. Combined
+  // Florida rates for 2026 (state 6% + county surtax, FL Dept. of
+  // Revenue Form DR-15DSS): Miami-Dade 7%, Broward 7%, Palm Beach
+  // 6.5% (dropped from 7% on Jan 1, 2026), Collier 6%. Picking a
+  // county fills the Tax %; typing a rate by hand flips the picker
+  // to Custom. Rates change each Jan 1, recheck yearly.
+  var CQ_TAX_COUNTIES = [["Miami-Dade", 7], ["Broward", 7], ["Palm Beach", 6.5], ["Collier", 6]];
+  function cqCountyOptions(sel) {
+    var out = CQ_TAX_COUNTIES.map(function (c) {
+      return '<option value="' + c[0] + '"' + (sel === c[0] ? " selected" : "") + ">" + c[0] + " (" + c[1] + "%)</option>";
+    }).join("");
+    out += '<option value="Custom"' + (sel === "Custom" || !sel ? " selected" : "") + ">Custom rate</option>";
+    return out;
+  }
+  function cqWireCounty(countyId, taxId, recalc) {
+    var sel = $(countyId), tax = $(taxId);
+    if (sel) sel.addEventListener("change", function () {
+      var hit = CQ_TAX_COUNTIES.filter(function (c) { return c[0] === sel.value; })[0];
+      if (hit && tax) { tax.value = hit[1]; recalc(); }
+    });
+    if (tax) tax.addEventListener("input", function () {
+      var hit = CQ_TAX_COUNTIES.filter(function (c) { return c[0] === sel.value; })[0];
+      if (hit && parseFloat(tax.value) !== hit[1]) sel.value = "Custom";
+    });
   }
   // v131 (Edwin, Dec 7, 2026): discount % and tax % on every quote.
   // subtotal = line items; discount comes off the subtotal; tax is
@@ -7611,6 +7638,7 @@
       subtotal: subtotal,
       discountPct: discPct,
       discountAmount: totals.discountAmount,
+      taxCounty: ($("cq-county") || {}).value || "",
       taxRate: taxRate,
       taxAmount: totals.taxAmount,
       total: total,
@@ -7772,8 +7800,9 @@
       '<div id="ce-addons"></div>' +
       '<button type="button" class="mini" id="ce-add-addon">Add add-on</button>' +
       '<div class="row2" style="margin-top:14px"><label>Discount % (optional)<input type="number" id="ce-disc" min="0" max="100" step="0.5" inputmode="decimal" placeholder="0" value="' + (q.discountPct ? esc(q.discountPct) : "") + '"></label>' +
-      '<label>Tax %<input type="number" id="ce-tax" min="0" max="100" step="0.25" inputmode="decimal" value="' + (q.taxRate != null ? esc(q.taxRate) : "0") + '"></label></div>' +
-      '<p class="sr-faint" style="margin:4px 0 0">Set either number by hand; the quote shows the original price, the discount, the tax, and the out-the-door total.</p>' +
+      '<label>Tax county<select id="ce-county">' + cqCountyOptions(q.taxCounty || "Custom") + '</select></label></div>' +
+      '<div class="row2"><label>Tax %<input type="number" id="ce-tax" min="0" max="100" step="0.25" inputmode="decimal" value="' + (q.taxRate != null ? esc(q.taxRate) : "0") + '"></label><span></span></div>' +
+      '<p class="sr-faint" style="margin:4px 0 0">Pick the county and the tax rate fills in (2026 Florida rates). You can still type any rate by hand. The quote shows the original price, the discount, the tax, and the out-the-door total.</p>' +
       '<div id="ce-math" style="margin:16px 0;padding:14px 16px;border:1px solid rgba(255,255,255,.1);border-radius:12px;font-size:.95rem"></div>' +
       '<div style="margin:18px 0;padding:16px;border:1px solid rgba(201,162,39,.45);border-radius:12px;background:rgba(201,162,39,.06)">' +
       '<label style="margin:0 0 4px;font-size:1rem">Recommendations <span style="font-weight:400;color:var(--m-faint,#999)">(separate from the quote; the customer sees these below the total on the sign page)</span></label>' +
@@ -7807,6 +7836,7 @@
       $("ce-math").innerHTML = cqBreakdownHtml(t, discPct, taxRate) + ' <span style="color:var(--m-faint,#999)">(add-ons and recommendations are not in the total)</span>';
     }
     ["ce-disc", "ce-tax"].forEach(function (id) { var el = $(id); if (el) el.addEventListener("input", ceRecalc); });
+    cqWireCounty("ce-county", "ce-tax", ceRecalc);
     var startItems = (Array.isArray(q.items) && q.items.length) ? q.items : [{ label: q.service || "Service", amount: q.total || "" }];
     startItems.forEach(function (it) { ceAppend("ce-items", cqItemRowHtml(it.label || "", it.amount != null ? it.amount : "", it.was != null ? it.was : "")); });
     (Array.isArray(q.addons) ? q.addons : []).forEach(function (a) { ceAppend("ce-addons", cqAddonRowHtml(a.label || "", a.amount != null ? a.amount : "")); });
@@ -7892,6 +7922,7 @@
       subtotal: subtotal,
       discountPct: discPct,
       discountAmount: totals.discountAmount,
+      taxCounty: ($("ce-county") || {}).value || "",
       taxRate: taxRate,
       taxAmount: totals.taxAmount,
       total: total,
