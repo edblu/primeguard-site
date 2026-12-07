@@ -176,11 +176,25 @@
       var price = (was > amt ? '<span class="qs-was">' + esc(money(was)) + "</span>" : "") + esc(money(amt));
       return '<div class="qs-line"><span>' + esc(it.label || "Service") + "</span><span>" + price + "</span></div>";
     }).join("");
-    // v10: when any line carries a higher regular price, show the
-    // regular total struck through next to the real total.
+    // v11: price breakdown above the total. Subtotal (with the regular
+    // total struck through when lines carry regular prices), then the
+    // discount and tax lines, so the Total reads as the out-the-door
+    // number. Falls back to computing from percentages so quotes saved
+    // before the amount fields existed still render.
+    var subtotal = (q.subtotal != null ? Number(q.subtotal) : items.reduce(function (s, it) { return s + (Number(it.amount) || 0); }, 0));
     var regTotal = items.reduce(function (s, it) { var w = Number(it.was) || 0, a = Number(it.amount) || 0; return s + (w > a ? w : a); }, 0);
-    var totalWasEl = $("qs-total-was");
-    if (totalWasEl && regTotal > total) { totalWasEl.textContent = money(regTotal); totalWasEl.style.display = ""; }
+    var discPct = Number(q.discountPct) || 0;
+    var discAmt = (q.discountAmount != null ? Number(q.discountAmount) : Math.round(subtotal * discPct) / 100);
+    var taxRate = Number(q.taxRate) || 0;
+    var taxAmt = (q.taxAmount != null ? Number(q.taxAmount) : Math.round((subtotal - discAmt) * taxRate) / 100);
+    var bd = $("qs-breakdown");
+    if (bd && (discPct > 0 || taxRate > 0 || regTotal > subtotal)) {
+      var bdRows = '<div class="qs-line"><span>Subtotal</span><span>' + (regTotal > subtotal ? '<span class="qs-was">' + esc(money(regTotal)) + "</span>" : "") + esc(money(subtotal)) + "</span></div>";
+      if (discPct > 0) bdRows += '<div class="qs-line"><span>Discount (' + discPct + '%)</span><span class="qs-disc-val">- ' + esc(money(discAmt)) + "</span></div>";
+      if (taxRate > 0) bdRows += '<div class="qs-line"><span>Tax (' + taxRate + '%)</span><span>' + esc(money(taxAmt)) + "</span></div>";
+      bd.innerHTML = bdRows;
+      bd.style.display = "";
+    }
     var addons = Array.isArray(q.addons) ? q.addons.filter(function (a) { return a && a.label && Number(a.amount) > 0; }) : [];
     if (addons.length) {
       var box = $("qs-addons");
