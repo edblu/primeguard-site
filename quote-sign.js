@@ -172,8 +172,15 @@
     var items = Array.isArray(q.items) ? q.items : [];
     if (!items.length && total) items = [{ label: q.service || "Service", amount: total }];
     $("qs-items").innerHTML = items.map(function (it) {
-      return '<div class="qs-line"><span>' + esc(it.label || "Service") + "</span><span>" + esc(money(it.amount)) + "</span></div>";
+      var was = Number(it.was) || 0, amt = Number(it.amount) || 0;
+      var price = (was > amt ? '<span class="qs-was">' + esc(money(was)) + "</span>" : "") + esc(money(amt));
+      return '<div class="qs-line"><span>' + esc(it.label || "Service") + "</span><span>" + price + "</span></div>";
     }).join("");
+    // v10: when any line carries a higher regular price, show the
+    // regular total struck through next to the real total.
+    var regTotal = items.reduce(function (s, it) { var w = Number(it.was) || 0, a = Number(it.amount) || 0; return s + (w > a ? w : a); }, 0);
+    var totalWasEl = $("qs-total-was");
+    if (totalWasEl && regTotal > total) { totalWasEl.textContent = money(regTotal); totalWasEl.style.display = ""; }
     var addons = Array.isArray(q.addons) ? q.addons.filter(function (a) { return a && a.label && Number(a.amount) > 0; }) : [];
     if (addons.length) {
       var box = $("qs-addons");
