@@ -7368,6 +7368,9 @@
       '<label style="margin:14px 0 6px">Optional add-ons <span style="font-weight:400;color:var(--m-faint,#999)">(the customer can add these on the sign page; not in the total unless they pick them)</span></label>' +
       '<div id="cq-addons"></div>' +
       '<button type="button" class="mini" id="cq-add-addon">Add add-on</button>' +
+      '<div class="row2" style="margin-top:14px"><label>Discount % (optional)<input type="number" id="cq-disc" min="0" max="100" step="0.5" inputmode="decimal" placeholder="0"></label>' +
+      '<label>Tax %<input type="number" id="cq-tax" min="0" max="100" step="0.25" inputmode="decimal" value="7"></label></div>' +
+      '<p class="sr-faint" style="margin:4px 0 0">Tax default is Miami-Dade 7%. Set either number by hand; the quote shows the original price, the discount, the tax, and the out-the-door total.</p>' +
       '<div id="cq-math" style="margin:16px 0;padding:14px 16px;border:1px solid rgba(255,255,255,.1);border-radius:12px;font-size:.95rem"></div>' +
       // v128: Recommendations section, visually separate from the quote,
       // sitting under the total. Saved as `recommendations` on the quote
@@ -7389,6 +7392,7 @@
     $("cqForm").addEventListener("submit", saveCustomerQuote);
     var cqVendorEl = $("cq-vendor");
     if (cqVendorEl) cqVendorEl.addEventListener("input", cqRecalc);
+    ["cq-disc", "cq-tax"].forEach(function (id) { var el = $(id); if (el) el.addEventListener("input", cqRecalc); });
     $("cq-add-item").addEventListener("click", function () {
       var div = document.createElement("div");
       div.innerHTML = cqItemRowHtml("", "");
@@ -7474,19 +7478,41 @@
     });
     return Math.round(total * 100) / 100;
   }
+  // v131 (Edwin, Dec 7, 2026): discount % and tax % on every quote.
+  // subtotal = line items; discount comes off the subtotal; tax is
+  // figured on the discounted amount; total = the out-the-door number
+  // the customer pays. Margin is measured on the discounted amount
+  // (tax is collected for the state, it is not PrimeGuard income).
+  function cqComputeTotals(subtotal, discPct, taxRate) {
+    var discAmt = Math.round(subtotal * (discPct || 0)) / 100;
+    var afterDisc = Math.round((subtotal - discAmt) * 100) / 100;
+    var taxAmt = Math.round(afterDisc * (taxRate || 0)) / 100;
+    var grand = Math.round((afterDisc + taxAmt) * 100) / 100;
+    return { subtotal: subtotal, discountAmount: discAmt, afterDiscount: afterDisc, taxAmount: taxAmt, total: grand };
+  }
+  function cqBreakdownHtml(t, discPct, taxRate) {
+    var out = "Subtotal <strong>" + esc(cqMoney(t.subtotal)) + "</strong>";
+    if (discPct > 0) out += " · Discount " + discPct + "% <strong>-" + esc(cqMoney(t.discountAmount)) + "</strong>";
+    if (taxRate > 0) out += " · Tax " + taxRate + "% <strong>" + esc(cqMoney(t.taxAmount)) + "</strong>";
+    out += " · Total out the door <strong>" + esc(cqMoney(t.total)) + "</strong>";
+    return out;
+  }
   function cqRecalc() {
     var box = $("cq-math");
     if (!box || !cqCtx) return;
-    var total = cqItemsTotal();
+    var subtotal = cqItemsTotal();
+    var discPct = Math.min(100, Math.max(0, parseFloat(($("cq-disc") || {}).value) || 0));
+    var taxRate = Math.max(0, parseFloat(($("cq-tax") || {}).value) || 0);
+    var t = cqComputeTotals(subtotal, discPct, taxRate);
     var vEl = $("cq-vendor");
     if (vEl) cqCtx.vendorAmount = Math.round((parseFloat(vEl.value) || 0) * 100) / 100;
     var vendor = cqCtx.vendorAmount || 0;
-    var margin = Math.round((total - vendor) * 100) / 100;
-    var pct = total > 0 ? Math.round((margin / total) * 100) : 0;
-    var warn = total < vendor;
+    var margin = Math.round((t.afterDiscount - vendor) * 100) / 100;
+    var pct = t.afterDiscount > 0 ? Math.round((margin / t.afterDiscount) * 100) : 0;
+    var warn = t.afterDiscount < vendor;
     box.innerHTML = (vEl ? "Vendor pay " : "Vendor quote ") + "<strong>" + esc(cqMoney(vendor)) + "</strong> · Your margin <strong" +
-      (warn ? ' style="color:#ff9d9d"' : "") + ">" + esc(cqMoney(margin)) + " (" + pct + "%)</strong> · Customer total <strong>" + esc(cqMoney(total)) + "</strong>" +
-      (warn ? '<div style="color:#ff9d9d;margin-top:6px;font-size:.88rem">Warning: the customer total is below the vendor quote. PrimeGuard would lose money on this job.</div>' : "");
+      (warn ? ' style="color:#ff9d9d"' : "") + ">" + esc(cqMoney(margin)) + " (" + pct + "%)</strong><br>" + cqBreakdownHtml(t, discPct, taxRate) +
+      (warn ? '<div style="color:#ff9d9d;margin-top:6px;font-size:.88rem">Warning: the discounted price is below the vendor quote. PrimeGuard would lose money on this job.</div>' : "");
   }
 
   /* Create a tasks doc unless a matching one already exists. Dedupes on
@@ -7563,8 +7589,12 @@
       var price = row.querySelector(".cq-rec-price").value.trim();
       if (label) recommendations.push({ label: label, why: why, price: price });
     });
-    var total = Math.round(items.reduce(function (s, it) { return s + it.amount; }, 0) * 100) / 100;
-    if (!items.length || total <= 0) { fail("Add at least one line item with an amount."); return; }
+    var subtotal = Math.round(items.reduce(function (s, it) { return s + it.amount; }, 0) * 100) / 100;
+    var discPct = Math.min(100, Math.max(0, parseFloat($("cq-disc").value) || 0));
+    var taxRate = Math.max(0, parseFloat($("cq-tax").value) || 0);
+    var totals = cqComputeTotals(subtotal, discPct, taxRate);
+    var total = totals.total;
+    if (!items.length || subtotal <= 0) { fail("Add at least one line item with an amount."); return; }
     var contact = $("cq-contact").value.trim();
     var days = parseInt($("cq-expiry").value, 10) || 14;
     var todayKey = localDateKey(new Date());
@@ -7578,6 +7608,11 @@
       items: items,
       addons: addons,
       recommendations: recommendations,
+      subtotal: subtotal,
+      discountPct: discPct,
+      discountAmount: totals.discountAmount,
+      taxRate: taxRate,
+      taxAmount: totals.taxAmount,
       total: total,
       customerName: name,
       customerContact: contact,
@@ -7736,6 +7771,9 @@
       '<label style="margin:14px 0 6px">Optional add-ons <span style="font-weight:400;color:var(--m-faint,#999)">(the customer can add these on the sign page; not in the total unless they pick them)</span></label>' +
       '<div id="ce-addons"></div>' +
       '<button type="button" class="mini" id="ce-add-addon">Add add-on</button>' +
+      '<div class="row2" style="margin-top:14px"><label>Discount % (optional)<input type="number" id="ce-disc" min="0" max="100" step="0.5" inputmode="decimal" placeholder="0" value="' + (q.discountPct ? esc(q.discountPct) : "") + '"></label>' +
+      '<label>Tax %<input type="number" id="ce-tax" min="0" max="100" step="0.25" inputmode="decimal" value="' + (q.taxRate != null ? esc(q.taxRate) : "0") + '"></label></div>' +
+      '<p class="sr-faint" style="margin:4px 0 0">Set either number by hand; the quote shows the original price, the discount, the tax, and the out-the-door total.</p>' +
       '<div id="ce-math" style="margin:16px 0;padding:14px 16px;border:1px solid rgba(255,255,255,.1);border-radius:12px;font-size:.95rem"></div>' +
       '<div style="margin:18px 0;padding:16px;border:1px solid rgba(201,162,39,.45);border-radius:12px;background:rgba(201,162,39,.06)">' +
       '<label style="margin:0 0 4px;font-size:1rem">Recommendations <span style="font-weight:400;color:var(--m-faint,#999)">(separate from the quote; the customer sees these below the total on the sign page)</span></label>' +
@@ -7758,13 +7796,17 @@
       $(containerId).appendChild(d.firstChild);
     }
     function ceRecalc() {
-      var total = 0;
+      var subtotal = 0;
       Array.prototype.forEach.call(document.querySelectorAll("#ce-items .cq-item"), function (r) {
-        total += parseFloat(r.querySelector(".cq-item-amount").value) || 0;
+        subtotal += parseFloat(r.querySelector(".cq-item-amount").value) || 0;
       });
-      total = Math.round(total * 100) / 100;
-      $("ce-math").innerHTML = "Customer total <strong>" + esc(cqMoney(total)) + '</strong> <span style="color:var(--m-faint,#999)">(line items only; add-ons and recommendations are not in the total)</span>';
+      subtotal = Math.round(subtotal * 100) / 100;
+      var discPct = Math.min(100, Math.max(0, parseFloat($("ce-disc").value) || 0));
+      var taxRate = Math.max(0, parseFloat($("ce-tax").value) || 0);
+      var t = cqComputeTotals(subtotal, discPct, taxRate);
+      $("ce-math").innerHTML = cqBreakdownHtml(t, discPct, taxRate) + ' <span style="color:var(--m-faint,#999)">(add-ons and recommendations are not in the total)</span>';
     }
+    ["ce-disc", "ce-tax"].forEach(function (id) { var el = $(id); if (el) el.addEventListener("input", ceRecalc); });
     var startItems = (Array.isArray(q.items) && q.items.length) ? q.items : [{ label: q.service || "Service", amount: q.total || "" }];
     startItems.forEach(function (it) { ceAppend("ce-items", cqItemRowHtml(it.label || "", it.amount != null ? it.amount : "", it.was != null ? it.was : "")); });
     (Array.isArray(q.addons) ? q.addons : []).forEach(function (a) { ceAppend("ce-addons", cqAddonRowHtml(a.label || "", a.amount != null ? a.amount : "")); });
@@ -7831,8 +7873,12 @@
       var price = row.querySelector(".cq-rec-price").value.trim();
       if (label) recommendations.push({ label: label, why: why, price: price });
     });
-    var total = Math.round(items.reduce(function (s, it) { return s + it.amount; }, 0) * 100) / 100;
-    if (!items.length || total <= 0) { fail("Add at least one line item with an amount."); return; }
+    var subtotal = Math.round(items.reduce(function (s, it) { return s + it.amount; }, 0) * 100) / 100;
+    var discPct = Math.min(100, Math.max(0, parseFloat($("ce-disc").value) || 0));
+    var taxRate = Math.max(0, parseFloat($("ce-tax").value) || 0);
+    var totals = cqComputeTotals(subtotal, discPct, taxRate);
+    var total = totals.total;
+    if (!items.length || subtotal <= 0) { fail("Add at least one line item with an amount."); return; }
     var contact = $("ce-contact").value.trim();
     var patch = {
       customerName: name,
@@ -7843,6 +7889,11 @@
       items: items,
       addons: addons,
       recommendations: recommendations,
+      subtotal: subtotal,
+      discountPct: discPct,
+      discountAmount: totals.discountAmount,
+      taxRate: taxRate,
+      taxAmount: totals.taxAmount,
       total: total,
       notes: $("ce-notes").value.trim()
     };
