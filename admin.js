@@ -3388,10 +3388,13 @@
         '<p class="aerr hidden" id="cnErr" style="margin-top:10px"></p>' +
         '<div class="sr-comments" id="cnNotes" style="margin-top:14px"></div></div>' +
         '<div class="sr-card"><h4>Log a completed service</h4>' +
-        '<p class="sr-faint">Until jobs close out on their own, log each finished visit here: it stamps the last-service date the whole team works from.</p>' +
+        '<p class="sr-faint">Log each finished visit here: it lands in the service history below as its own dated entry with its crew, notes, and photos, and stamps the last-service date the whole team works from.</p>' +
         '<div class="note-form"><div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">' +
         '<label>Date<input type="date" id="cust-svc-date" value="' + localDateKey(new Date()) + '"></label>' +
-        '<label>Service<input type="text" id="cust-svc-label" placeholder="Lawn care visit" style="margin-top:6px;width:100%;padding:11px 13px;border-radius:10px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.04);color:var(--text);font-size:.95rem;font-family:inherit"></label></div></div>' +
+        '<label>Service<input type="text" id="cust-svc-label" placeholder="Lawn care visit" style="margin-top:6px;width:100%;padding:11px 13px;border-radius:10px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.04);color:var(--text);font-size:.95rem;font-family:inherit"></label>' +
+        '<label>Crew<input type="text" id="cust-svc-crew" placeholder="Who did the work" style="margin-top:6px;width:100%;padding:11px 13px;border-radius:10px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.04);color:var(--text);font-size:.95rem;font-family:inherit"></label></div>' +
+        '<label style="display:block;margin-top:12px">Notes<textarea id="cust-svc-note" rows="2" placeholder="What was done, anything to watch next time"></textarea></label>' +
+        '<label style="display:block;margin-top:12px">Photo links (one per line)<textarea id="cust-svc-photos" rows="2" placeholder="https://..."></textarea></label></div>' +
         '<div class="sr-actions"><button class="btn btn-gold btn-sm" id="cust-svc-btn" type="button">Log service</button></div>' +
         '<p class="aerr hidden" id="cust-svc-err" style="margin-top:10px"></p></div>' +
         '<div class="sr-card"><h4 style="display:flex;justify-content:space-between;align-items:center;gap:8px">Service history <button type="button" class="mini" id="cust-hist-sort">Oldest first</button></h4><div id="cust-history" class="cust-scrollbox"><p class="sr-faint">Loading…</p></div></div>' +
@@ -3576,7 +3579,7 @@
       var vVidSet = {}; (Array.isArray(e.videos) ? e.videos : []).concat(Array.isArray(e.beforeVideos) ? e.beforeVideos : [], Array.isArray(e.afterVideos) ? e.afterVideos : []).forEach(function (u) { if (typeof u === "string") vVidSet[u] = true; });
       var vVidCount = Object.keys(vVidSet).length;
       var statusWord = (w.status === "review" || w.status === "done") ? "Completed" : String(w.status || "Completed").replace(/_/g, " ");
-      return '<div class="sr-comment" data-custvisit="' + esc(r.key) + '" role="button" tabindex="0" title="View this visit" style="cursor:pointer"><strong>' + esc(w.title || "Work order") + "</strong><span>" +
+      return '<div class="sr-comment" data-custvisit="' + esc(r.key) + '" role="button" tabindex="0" title="View this visit" style="cursor:pointer"><strong>' + esc(e.title || w.title || "Work order") + "</strong><span>" +
         esc(statusWord) +
         (vMs ? " · " + esc(new Date(vMs).toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" })) : "") +
         (e.vendorBusiness || w.vendorBusiness ? " · " + esc(e.vendorBusiness || w.vendorBusiness) : "") +
@@ -3617,7 +3620,7 @@
     var mFiled = {}; mBp.concat(mAp).forEach(function (u) { mFiled[u] = true; });
     var mRest = photos.filter(function (u) { return !mFiled[u]; });
     var ctxRow = function (k, v) { return v ? '<div class="pgvb-ctxi"><span class="k">' + k + '</span><span class="v">' + v + "</span></div>" : ""; };
-    var h = '<h3 id="pgVmTitle">' + esc(w.title || "Work order") + "</h3>" +
+    var h = '<h3 id="pgVmTitle">' + esc(e.title || w.title || "Work order") + "</h3>" +
       '<div class="pgvb-ctx">' +
       ctxRow("Visit date", esc(dateStr)) +
       ctxRow("Crew", esc(e.vendorBusiness || w.vendorBusiness || "")) +
@@ -3647,6 +3650,58 @@
     }
     $("pgVmBody").innerHTML = h;
     $("pgVmModal").classList.remove("hidden");
+  }
+  /* ----- Collapsible info cards (v127): every .sr-card, everywhere ----- */
+  // Any card with an h4 header gets a chevron that folds its body away.
+  // State is remembered per screen + card title. A MutationObserver wires
+  // cards as they render, so every current and future screen is covered.
+  var pgCollapsedCards = {};
+  try { pgCollapsedCards = JSON.parse(localStorage.getItem("pg_collapsed_cards") || "{}") || {}; } catch (e) { pgCollapsedCards = {}; }
+  var pgCollWiring = false;
+  function pgSaveCollapsed() { try { localStorage.setItem("pg_collapsed_cards", JSON.stringify(pgCollapsedCards)); } catch (e) {} }
+  function pgWireCollapsible(card) {
+    if (!card || card.getAttribute("data-pgcoll")) return;
+    var h = null;
+    for (var i = 0; i < card.children.length; i++) { if (card.children[i].tagName === "H4") { h = card.children[i]; break; } }
+    if (!h) return;
+    card.setAttribute("data-pgcoll", "1");
+    var scope = "";
+    var p = card.parentElement;
+    while (p) { if (p.id) { scope = p.id; break; } p = p.parentElement; }
+    var key = scope + "|" + (h.textContent || "card").trim().slice(0, 60);
+    var body = document.createElement("div");
+    body.className = "pg-coll-body";
+    var nodes = [];
+    for (var j = 0; j < card.childNodes.length; j++) { if (card.childNodes[j] !== h) nodes.push(card.childNodes[j]); }
+    nodes.forEach(function (n) { body.appendChild(n); });
+    card.appendChild(body);
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "mini pg-coll-btn";
+    btn.setAttribute("aria-label", "Expand or collapse this card");
+    btn.style.marginLeft = "8px";
+    h.appendChild(btn);
+    function apply() {
+      var closed = !!pgCollapsedCards[key];
+      body.style.display = closed ? "none" : "";
+      btn.textContent = closed ? "\u25b8" : "\u25be";
+    }
+    btn.addEventListener("click", function (ev) { ev.stopPropagation(); pgCollapsedCards[key] = !pgCollapsedCards[key]; pgSaveCollapsed(); apply(); });
+    apply();
+  }
+  function pgWireCollapsibles() {
+    if (pgCollWiring) return;
+    pgCollWiring = true;
+    try { document.querySelectorAll(".sr-card").forEach(pgWireCollapsible); } catch (e) {}
+    pgCollWiring = false;
+  }
+  if (window.MutationObserver && document.body) {
+    var pgCollTimer = null;
+    new MutationObserver(function () {
+      if (pgCollWiring) return;
+      if (pgCollTimer) clearTimeout(pgCollTimer);
+      pgCollTimer = setTimeout(pgWireCollapsibles, 150);
+    }).observe(document.body, { childList: true, subtree: true });
   }
   /* ----- Two Column Pro profile: plan, timeline, tasks (v45) ----- */
   function custDateMs(v) {
@@ -3813,17 +3868,49 @@
     var err = $("cust-svc-err"); err.classList.add("hidden");
     var key = $("cust-svc-date").value || localDateKey(new Date());
     var label = $("cust-svc-label").value.trim() || "Service visit";
+    var crew = $("cust-svc-crew") ? $("cust-svc-crew").value.trim() : "";
+    var noteText = $("cust-svc-note") ? $("cust-svc-note").value.trim() : "";
+    var photoUrls = ($("cust-svc-photos") ? $("cust-svc-photos").value : "").split(/[\s,]+/).map(function (u) { return u.trim(); }).filter(function (u) { return /^https?:\/\//i.test(u); });
     var d = custData || {};
     var btn = $("cust-svc-btn"); btn.disabled = true;
-    db.collection("customers").doc(custId).update({
-      lastServiceAt: firebase.firestore.Timestamp.fromDate(new Date(key + "T12:00:00")),
-      lastServiceLabel: label,
-      totalJobs: (d.totalJobs || 0) + 1,
-      updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+    var entry = { visitDate: key, completedAt: key, title: label, vendorBusiness: crew, note: noteText, photos: photoUrls, manual: true };
+    // The entry lands on the customer's most recent work order's visitLog;
+    // a customer with no work order yet gets a manual-log work order so the
+    // history has somewhere true to live.
+    var targetId = null, targetMs = -1;
+    if (custHistFound) {
+      Object.keys(custHistFound).forEach(function (wid) {
+        var w = custHistFound[wid] || {};
+        var ms = tsMs(w.updatedAt) || tsMs(w.createdAt);
+        if (ms >= targetMs) { targetMs = ms; targetId = wid; }
+      });
+    }
+    var entryWrite;
+    if (targetId) {
+      entryWrite = db.collection("work_orders").doc(targetId).update({
+        visitLog: firebase.firestore.FieldValue.arrayUnion(entry),
+        updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+      });
+    } else {
+      entryWrite = db.collection("work_orders").add({
+        title: label, kind: "manual_log", category: "Lawn care", status: "done",
+        customerId: custId, customerName: d.name || "", address: d.address || "", area: d.area || "",
+        visitLog: [entry], broadcast: false,
+        createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+        updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+      });
+    }
+    entryWrite.then(function () {
+      return db.collection("customers").doc(custId).update({
+        lastServiceAt: firebase.firestore.Timestamp.fromDate(new Date(key + "T12:00:00")),
+        lastServiceLabel: label,
+        totalJobs: (d.totalJobs || 0) + 1,
+        updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+      });
     }).then(function () {
       return saveItemNote({
         entityType: "customer", entityId: custId, entityLabel: d.name || "Customer",
-        kind: "note", outcome: "", text: "Service logged: " + label + " on " + fmtFollowDate(key),
+        kind: "note", outcome: "", text: "Service logged: " + label + " on " + fmtFollowDate(key) + (crew ? " by " + crew : "") + (photoUrls.length ? " (" + photoUrls.length + (photoUrls.length === 1 ? " photo" : " photos") + ")" : ""),
         followUpOn: null
       });
     }).then(function () {
