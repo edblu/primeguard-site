@@ -7300,6 +7300,32 @@
       '<button type="button" class="mini danger" data-cq-addon-remove aria-label="Remove add-on">×</button></div>';
   }
 
+  // v128: Recommendations. A section of the quote BUILDER that is fully
+  // separate from the quote itself: saved on the customer quote as
+  // `recommendations` and shown to the customer on the sign page BELOW
+  // the total, so they can think about adding more work. Never counted
+  // in the quote total. Edwin, Dec 7, 2026: Ava had been stuffing these
+  // into the notes field; this gives her a real place to put them.
+  var CQ_REC_PRESETS = [
+    { label: "Weed control treatment", why: "Treats the weeds growing now so they do not spread through the lawn and beds" },
+    { label: "Hedge trimming and shaping", why: "Keeps hedges even and clear of the windows and walkways" },
+    { label: "Tree trimming", why: "Lifts low branches so nothing scrapes the roof or hangs over the driveway" },
+    { label: "Mulch and bed refresh", why: "Fresh mulch makes the beds look new and helps plants hold moisture" },
+    { label: "Yard cleanup and debris haul", why: "Full cleanup and haul-away so the yard starts clean" },
+    { label: "Plant installs", why: "New plants fill the bare spots and lift the front of the house" },
+    { label: "Rock bed weed care", why: "Keeps rock beds clean and weed-free between visits" }
+  ];
+
+  function cqRecRowHtml(label, why, price) {
+    return '<div class="cq-rec" style="margin-bottom:10px;padding:10px;border:1px solid rgba(255,255,255,.08);border-radius:10px">' +
+      '<div style="display:flex;gap:8px;align-items:center;margin-bottom:6px">' +
+      '<input type="text" class="cq-rec-label" placeholder="Recommendation, e.g. Hedge trimming and shaping" value="' + esc(label || "") + '" style="flex:1;min-width:0">' +
+      '<input type="text" class="cq-rec-price" placeholder="Price, e.g. $75 or Quoted per job" value="' + esc(price || "") + '" style="width:200px;flex:none">' +
+      '<button type="button" class="mini danger" data-cq-rec-remove aria-label="Remove recommendation">×</button></div>' +
+      '<input type="text" class="cq-rec-why" placeholder="Why we recommend it, one short line" value="' + esc(why || "") + '" style="width:100%">' +
+      '</div>';
+  }
+
   function cqItemRowHtml(label, amount) {
     return '<div class="cq-item" style="display:flex;gap:8px;align-items:center;margin-bottom:8px">' +
       '<input type="text" class="cq-item-label" placeholder="What is included" value="' + esc(label || "") + '" style="flex:1;min-width:0">' +
@@ -7337,6 +7363,18 @@
       '<div id="cq-addons"></div>' +
       '<button type="button" class="mini" id="cq-add-addon">Add add-on</button>' +
       '<div id="cq-math" style="margin:16px 0;padding:14px 16px;border:1px solid rgba(255,255,255,.1);border-radius:12px;font-size:.95rem"></div>' +
+      // v128: Recommendations section, visually separate from the quote,
+      // sitting under the total. Saved as `recommendations` on the quote
+      // and rendered on the sign page below the customer's total.
+      '<div style="margin:18px 0;padding:16px;border:1px solid rgba(201,162,39,.45);border-radius:12px;background:rgba(201,162,39,.06)">' +
+      '<label style="margin:0 0 4px;font-size:1rem">Recommendations <span style="font-weight:400;color:var(--m-faint,#999)">(separate from the quote; the customer sees these below the total on the sign page)</span></label>' +
+      '<p class="sr-faint" style="margin:0 0 10px">Not part of the quote total. Tap a standard recommendation to add it, then adjust the wording and price for this yard.</p>' +
+      '<div id="cq-rec-presets" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px">' +
+      CQ_REC_PRESETS.map(function (p, i) { return '<button type="button" class="mini" data-cq-rec-preset="' + i + '">+ ' + esc(p.label) + '</button>'; }).join("") +
+      '</div>' +
+      '<div id="cq-recs"></div>' +
+      '<button type="button" class="mini" id="cq-add-rec">Add recommendation</button>' +
+      '</div>' +
       '<div class="row2"><label>Quote valid for<select id="cq-expiry"><option value="7">7 days</option><option value="14" selected>14 days</option><option value="30">30 days</option></select></label>' +
       '<label>Notes for the customer (optional)<input type="text" id="cq-notes" placeholder="Terms line shown on the quote"></label></div>' +
       '<p class="aerr hidden" id="cq-err"></p>' +
@@ -7392,6 +7430,33 @@
       hint.style.margin = "6px 0 0";
       hint.textContent = "Prefilled from the vendor's add-on scan at HIS prices. Raise each amount to the customer price before saving.";
       $("cq-addons").appendChild(hint);
+    })();
+    // v128: Recommendations wiring (presets, add, remove, prefill).
+    function cqAppendRec(label, why, price) {
+      var div = document.createElement("div");
+      div.innerHTML = cqRecRowHtml(label || "", why || "", price || "");
+      $("cq-recs").appendChild(div.firstChild);
+    }
+    $("cq-add-rec").addEventListener("click", function () {
+      cqAppendRec("", "", "");
+      var rows = $("cq-recs").querySelectorAll(".cq-rec-label");
+      if (rows.length) rows[rows.length - 1].focus();
+    });
+    $("cq-rec-presets").addEventListener("click", function (e) {
+      var b = e.target && e.target.closest ? e.target.closest("[data-cq-rec-preset]") : null;
+      if (!b) return;
+      var p = CQ_REC_PRESETS[parseInt(b.getAttribute("data-cq-rec-preset"), 10)];
+      if (p) cqAppendRec(p.label, p.why, "");
+    });
+    $("cq-recs").addEventListener("click", function (e) {
+      var b = e.target && e.target.closest ? e.target.closest("[data-cq-rec-remove]") : null;
+      if (!b) return;
+      var row = b.closest(".cq-rec");
+      if (row) row.remove();
+    });
+    (function () {
+      var saved = (q && Array.isArray(q.recommendations)) ? q.recommendations : [];
+      saved.forEach(function (r) { if (r && r.label) cqAppendRec(r.label, r.why || "", r.price || ""); });
     })();
     cqRecalc();
   }
@@ -7482,6 +7547,15 @@
       var amount = Math.round((parseFloat(row.querySelector(".cq-addon-amount").value) || 0) * 100) / 100;
       if (label && amount > 0) addons.push({ label: label, amount: amount });
     });
+    // v128: recommendations ride along on the quote doc, separate from
+    // items/addons and never counted in the total.
+    var recommendations = [];
+    Array.prototype.forEach.call(document.querySelectorAll("#cq-recs .cq-rec"), function (row) {
+      var label = row.querySelector(".cq-rec-label").value.trim();
+      var why = row.querySelector(".cq-rec-why").value.trim();
+      var price = row.querySelector(".cq-rec-price").value.trim();
+      if (label) recommendations.push({ label: label, why: why, price: price });
+    });
     var total = Math.round(items.reduce(function (s, it) { return s + it.amount; }, 0) * 100) / 100;
     if (!items.length || total <= 0) { fail("Add at least one line item with an amount."); return; }
     var contact = $("cq-contact").value.trim();
@@ -7496,6 +7570,7 @@
       vendorAmount: cqCtx.vendorAmount,
       items: items,
       addons: addons,
+      recommendations: recommendations,
       total: total,
       customerName: name,
       customerContact: contact,
