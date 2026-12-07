@@ -1091,6 +1091,7 @@
   <section class="asec">
     <p style="color:var(--muted);margin:-6px 0 14px">Every recurring customer in one place: the plan and frequency, the next visit, the crew assigned, the pay, and whether the last visit is done. One-time quote requests stay on Work Orders and Quotes to Review.</p>
     <div class="pg-list-search"><input type="search" id="pgsearch-recurring" data-pgsearch="recurring" placeholder="Search customer, service, crew…" autocomplete="off" aria-label="Search recurring plans"></div>
+    <div class="acard" id="ad-recurring-add" style="margin-bottom:14px"><p style="color:var(--faint)">Loading…</p></div>
     <div class="acard"><div id="ad-recurring-list"><p style="color:var(--faint)">Loading…</p></div></div>
   </section>
   </div>
@@ -1579,7 +1580,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="config.js"></script>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="admin.js?v=124"></script>
+<script src="admin.js?v=125"></script>
 <script>
 (function () {
   var tabs = ["home", "work", "recurring", "hotleads", "quotes", "contracts", "referrals", "vendors", "vprogress", "followups", "customers", "calendar", "team", "activity", "traffic"];

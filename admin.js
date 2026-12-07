@@ -7717,6 +7717,156 @@
     if (w.cadence || w.planAnchor || w.recurring === true) return true;
     return /recurring|biweekly|bi-weekly|weekly plan|monthly plan/i.test(String(w.title || "") + " " + String(w.details || ""));
   }
+  /* v125 (Edwin, Dec 6, 2026): there was no way to move a customer
+     INTO Recurring Plans from the dashboard (Ava had to hand-create
+     plan work orders through the agent channel), and a plan whose
+     work order had no customerName showed as "Customer" with no way
+     to fix the name. v125 adds (a) an "Add a customer to Recurring
+     Plans" panel at the top of the tab: pick any customer (CRM
+     customers plus signed quotes), pick a frequency and the visit
+     dates, and it creates the plan work order in the same shape the
+     portal plans use; and (b) a Customer name field inside each
+     opened plan that saves to the plan's work order (and its signed
+     quote) so a wrong or missing name can be corrected in place. */
+  var rpAddCandidates = [];
+  var rpAddCustPromise = null;
+  function rpRenderAddPanel() {
+    var panel = $("ad-recurring-add");
+    if (!panel) return;
+    if (panel.contains(document.activeElement) && document.activeElement !== document.body) return;
+    if (!rpAddCustPromise) {
+      rpAddCustPromise = db.collection("customers").limit(300).get().then(function (cs) {
+        var out = [];
+        cs.forEach(function (cd) { var c = cd.data() || {}; out.push({ id: cd.id, name: c.name || "", address: c.address || "", email: c.email || "", phone: c.phone || "" }); });
+        return out;
+      }).catch(function () { return []; });
+    }
+    rpAddCustPromise.then(function (custs) {
+      var byName = {};
+      function candIn(name) {
+        var key = String(name || "").trim().toLowerCase();
+        if (!key) return null;
+        if (!byName[key]) byName[key] = { name: String(name).trim(), customerId: "", address: "", email: "", phone: "", quoteId: "", quoteHidden: false };
+        return byName[key];
+      }
+      custs.forEach(function (c) {
+        var cd = candIn(c.name);
+        if (!cd) return;
+        cd.customerId = c.id;
+        if (c.address) cd.address = c.address;
+        if (c.email) cd.email = c.email;
+        if (c.phone) cd.phone = c.phone;
+      });
+      if (rpCqSnap) rpCqSnap.forEach(function (d) {
+        var q = d.data() || {};
+        if (q.status !== "signed") return;
+        var cd = candIn(q.customerName || "");
+        if (!cd) return;
+        if (!cd.quoteId) { cd.quoteId = d.id; cd.quoteHidden = q.planHidden === true; }
+        if (!cd.address && q.address) cd.address = q.address;
+        if (!cd.email && q.customerEmail) cd.email = q.customerEmail;
+      });
+      var existing = {};
+      rpPlansRows.forEach(function (p) { existing[String(p.name || "").toLowerCase()] = true; });
+      rpAddCandidates = Object.keys(byName).map(function (k) { return byName[k]; })
+        .filter(function (c) { return !existing[String(c.name || "").toLowerCase()]; })
+        .sort(function (a, b) { return String(a.name).localeCompare(String(b.name)); });
+      var today = new Date();
+      var nextDefault = localDateKey(new Date(today.getTime() + 14 * 86400000));
+      var opts = rpAddCandidates.length
+        ? rpAddCandidates.map(function (c, i) { return '<option value="' + i + '">' + esc(c.name) + (c.address ? " - " + esc(c.address) : "") + "</option>"; }).join("")
+        : '<option value="">No other customers on file</option>';
+      panel.innerHTML = '<div style="font-weight:700;margin-bottom:6px">Add a customer to Recurring Plans</div>' +
+        '<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:end">' +
+        '<label style="font-size:.8rem;flex:1;min-width:200px">Customer<br><select id="rp-add-customer" style="width:100%">' + opts + "</select></label>" +
+        '<label style="font-size:.8rem">Frequency<br><select id="rp-add-freq">' + rpFreqOptions("Biweekly") + "</select></label>" +
+        '<label style="font-size:.8rem">Last visit done (optional)<br><input type="date" id="rp-add-last"></label>' +
+        '<label style="font-size:.8rem">Next visit<br><input type="date" id="rp-add-next" value="' + nextDefault + '"></label>' +
+        '<button type="button" class="btn btn-gold btn-sm" id="rp-add-btn">Add to Recurring Plans</button>' +
+        "</div>" +
+        '<div style="font-size:.75rem;color:var(--faint);margin-top:6px">Creates the customer\u2019s recurring plan right away. You can change the dates, frequency, or name inside the plan afterwards.</div>';
+      var freqSel = $("rp-add-freq"), lastInp = $("rp-add-last"), nextInp = $("rp-add-next");
+      if (freqSel && lastInp && nextInp) {
+        var syncNext = function () {
+          var lm = rpDateMs(lastInp.value);
+          if (lm) nextInp.value = localDateKey(new Date(lm + rpStepDays(freqSel.value) * 86400000));
+        };
+        freqSel.addEventListener("change", syncNext);
+        lastInp.addEventListener("change", syncNext);
+      }
+      var btn = $("rp-add-btn");
+      if (btn) btn.addEventListener("click", rpAddPlan);
+    });
+  }
+  function rpAddPlan() {
+    if (!vdCanEdit()) { alert("Your account does not have permission to change plans."); return; }
+    var sel = $("rp-add-customer");
+    var cand = sel ? rpAddCandidates[Number(sel.value)] : null;
+    if (!cand) { alert("Pick a customer first."); return; }
+    var freq = ($("rp-add-freq") || {}).value || "Biweekly";
+    var lastVal = ($("rp-add-last") || {}).value || "";
+    var nextVal = ($("rp-add-next") || {}).value || "";
+    if (!nextVal) { alert("Pick the next visit date."); return; }
+    var wo = {
+      customerName: cand.name,
+      customerId: cand.customerId || null,
+      address: cand.address || "",
+      title: "Recurring lawn service (" + freq.toLowerCase() + ")",
+      service: "Lawn care",
+      category: "Lawn care",
+      details: "Recurring " + freq.toLowerCase() + " lawn service plan. Added from the Recurring Plans tab in the dashboard.",
+      recurring: true,
+      cadence: freq.toLowerCase(),
+      planFreq: freq,
+      planAnchor: lastVal || nextVal,
+      planNextVisit: nextVal,
+      scheduledFor: nextVal + "T12:00:00",
+      status: "scheduled",
+      broadcast: false,
+      vendorId: null,
+      vendorBusiness: "",
+      createdBy: me ? me.email : "",
+      createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+      updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+    };
+    if (lastVal) wo.planLastDone = lastVal;
+    var btn = $("rp-add-btn");
+    if (btn) btn.disabled = true;
+    db.collection("work_orders").add(wo).then(function () {
+      var jobs = [];
+      if (cand.quoteId && cand.quoteHidden) {
+        jobs.push(db.collection("customer_quotes").doc(cand.quoteId).update({
+          planHidden: false,
+          updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+        }).catch(function () {}));
+      }
+      return Promise.all(jobs);
+    }).then(function () {
+      logActivity("Added recurring plan: " + cand.name);
+      rpAddCustPromise = rpAddCustPromise; // keep the customer cache
+      loadRecurringPlans();
+      rpRenderAddPanel();
+    }).catch(function (e) {
+      if (btn) btn.disabled = false;
+      alert("Could not add the plan: " + (e.message || e));
+    });
+  }
+  function rpSaveName(idx, value) {
+    if (!vdCanEdit()) return;
+    var p = rpPlanByIdx(idx);
+    var name = String(value || "").trim();
+    if (!p || !name || name === p.name) return;
+    var upd = { customerName: name, updatedAt: firebase.firestore.FieldValue.serverTimestamp() };
+    var jobs = [];
+    if (p.primaryWoId) jobs.push(db.collection("work_orders").doc(p.primaryWoId).update(upd));
+    if (p.quoteId) jobs.push(db.collection("customer_quotes").doc(p.quoteId).update(upd));
+    if (!jobs.length) { alert("This plan has no record on file to save the name to yet."); return; }
+    rpOpenKey = name.toLowerCase();
+    Promise.all(jobs).then(function () {
+      logActivity("Renamed recurring plan customer: " + name);
+      loadRecurringPlans();
+    }).catch(function (e) { alert("Could not save the name: " + (e.message || e)); });
+  }
   /* v117/v118/v119 (Edwin, Nov 30, 2026): Recurring Plans rows get
      Delete and a "Next visit done" button. v119 is Edwin's final
      design: clicking the customer's NAME opens/expands the plan, and
@@ -7822,6 +7972,7 @@
       var inp = ev.target;
       if (!inp || !inp.classList) return;
       if (inp.classList.contains("rp-freq-select")) { rpSetFreq(inp.getAttribute("data-rpfreq"), inp.value); return; }
+      if (inp.classList.contains("rp-name-input")) { rpSaveName(inp.getAttribute("data-rpidx"), inp.value); return; }
       if (!inp.classList.contains("rp-date-input")) return;
       rpSaveDate(inp.getAttribute("data-rpidx"), inp.getAttribute("data-rpwhich"), inp.value);
     });
@@ -7912,7 +8063,7 @@
     var rows = Object.keys(plans).map(function (k) { return plans[k]; }).filter(function (p) { return p.wos.length || p.quote; });
     var badge = $("pg-nav-b-recurring");
     if (badge) { badge.textContent = rows.length; badge.style.display = rows.length ? "" : "none"; }
-    if (!rows.length) { box.innerHTML = '<p style="color:var(--faint)">No recurring plans yet. When a customer signs a recurring plan, or a recurring work order is created, it shows up here.</p>'; return; }
+    if (!rows.length) { box.innerHTML = '<p style="color:var(--faint)">No recurring plans yet. Add a customer with the panel above, or when a customer signs a recurring plan it shows up here.</p>'; rpRenderAddPanel(); return; }
     var today = new Date(); today.setHours(0, 0, 0, 0);
     rows.forEach(function (p) {
       if (p.freqOverride) p.freq = p.freqOverride;
@@ -7966,7 +8117,7 @@
     }
     rpPlansRows = rows;
     box.innerHTML = "";
-    if (!rows.length) { box.innerHTML = pgSearchEmptyMsg("recurring plans", pgListSearch.recurring); return; }
+    if (!rows.length) { box.innerHTML = pgSearchEmptyMsg("recurring plans", pgListSearch.recurring); rpRenderAddPanel(); return; }
     rows.forEach(function (p, idx) {
       var nextTxt = p.nextMs ? new Date(p.nextMs).toLocaleDateString([], { weekday: "short", month: "short", day: "numeric", year: "numeric" }) : "Not scheduled";
       var lastTxt = p.lastDone ? ("Last visit done" + (p.lastDoneMs ? " " + new Date(p.lastDoneMs).toLocaleDateString([], { month: "short", day: "numeric" }) : "")) : "Last visit not done yet";
@@ -7980,6 +8131,7 @@
       // correct it. The pill lines on the right are display only.
       var isOpen = rpOpenKey === String(p.name || "").toLowerCase();
       var detailHtml = '<div class="rp-detail' + (isOpen ? "" : " hidden") + '" style="margin-top:10px">' +
+        '<div style="margin-bottom:8px"><label style="font-size:.8rem">Customer name<br><input type="text" class="rp-name-input" data-rpidx="' + idx + '" value="' + esc(p.name) + '"></label><div style="font-size:.75rem;color:var(--faint);margin-top:2px">Fix a wrong or missing name here; it saves when you tap out of the field.</div></div>' +
         '<div style="font-size:.9rem;margin-bottom:6px">Next service: <strong>' + esc(nextTxt) + '</strong> \u00b7 ' + esc(p.freq) + '</div>' +
         (p.primaryWoId ?
           '<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:end">' +
@@ -8012,6 +8164,7 @@
         '</div>';
       box.appendChild(row);
     });
+    rpRenderAddPanel();
   }
 
   /* ----- Contracts tab (v53, Edwin's direction 2026-10-17) -----
