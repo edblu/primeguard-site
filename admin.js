@@ -7313,7 +7313,8 @@
     { label: "Mulch and bed refresh", why: "Fresh mulch makes the beds look new and helps plants hold moisture" },
     { label: "Yard cleanup and debris haul", why: "Full cleanup and haul-away so the yard starts clean" },
     { label: "Plant installs", why: "New plants fill the bare spots and lift the front of the house" },
-    { label: "Rock bed weed care", why: "Keeps rock beds clean and weed-free between visits" }
+    { label: "Rock bed weed care", why: "Keeps rock beds clean and weed-free between visits" },
+    { label: "Pressure washing", why: "The driveway and walkway are the first thing people see; washing brightens the whole front" }
   ];
 
   function cqRecRowHtml(label, why, price) {
