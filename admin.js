@@ -2330,6 +2330,30 @@
     });
   }
 
+  // v133 (Edwin, Dec 7, 2026): notes render like a document, not a
+  // data dump. Section headers (an optional emoji plus ALL CAPS words,
+  // e.g. "PROPERTY") become bold subheads, bullet and numbered lines
+  // become real list rows, "Label: value" lines bold the label, and
+  // blank lines space the sections. Everything is escaped first, so
+  // note text can never inject markup.
+  function fmtNotes(text) {
+    var lines = String(text || "").split(/\r?\n/);
+    var out = "";
+    lines.forEach(function (raw) {
+      var line = raw.replace(/\s+$/, "");
+      if (!line.trim()) { out += '<div class="pg-note-gap"></div>'; return; }
+      var t = line.trim();
+      var isHeader = /^(\S+\s+)?[A-Z][A-Z0-9 &/\-']{1,40}$/.test(t) && /[A-Z]{2,}/.test(t) && !/[a-z]/.test(t.replace(/^\S+\s+/, ""));
+      if (isHeader) { out += '<div class="pg-note-h">' + esc(t) + "</div>"; return; }
+      if (/^•\s+/.test(t)) { out += '<div class="pg-note-li">' + esc(t) + "</div>"; return; }
+      if (/^\d+\.\s+/.test(t)) { out += '<div class="pg-note-li">' + esc(t) + "</div>"; return; }
+      var m = /^([A-Za-z][A-Za-z /&'-]{1,30}):\s+(.+)$/.exec(t);
+      if (m) { out += '<div class="pg-note-p"><strong>' + esc(m[1]) + ":</strong> " + esc(m[2]) + "</div>"; return; }
+      out += '<div class="pg-note-p">' + esc(t) + "</div>";
+    });
+    return '<div class="pg-notes">' + out + "</div>";
+  }
+
   function openHotLeadNotes(id) {
     db.collection("hot_leads").doc(id).get().then(function (snap) {
       if (!snap.exists) return;
@@ -2366,13 +2390,13 @@
           : "") +
         hlClaimCardHtml(id, d) +
         pgJobToolsHtml(hlToolsEntity) +
-        (d.notes ? '<div class="sr-card"><h4>Lead notes</h4><p>' + esc(d.notes).replace(/\n/g, "<br>") + "</p></div>" : "") +
+        (d.notes ? '<div class="sr-card"><h4>Lead notes</h4>' + fmtNotes(d.notes) + "</div>" : "") +
         pgLeadPhotosHtml(photos, !!lockedOther, "hl") +
         (mediaLinks.length ? '<div class="sr-card"><h4>Media links (' + mediaLinks.length + ')</h4><p>' +
-          mediaLinks.map(function (u) {
-            return /^https?:\/\//i.test(u)
-              ? '<a href="' + esc(u) + '" target="_blank" rel="noopener">' + esc(u) + "</a>"
-              : esc(u);
+          mediaLinks.map(function (u, i) {
+            if (!/^https?:\/\//i.test(u)) return esc(u);
+            var kind = /\.(mp4|mov|webm)(\?|$)/i.test(u) ? "Video" : (/\.(jpe?g|png|gif|webp)(\?|$)/i.test(u) ? "Photo" : "Media");
+            return '<a href="' + esc(u) + '" target="_blank" rel="noopener">' + kind + " link " + (i + 1) + "</a>";
           }).join("<br>") + "</p></div>" : "") +
         '<div class="sr-card"><h4>History</h4>' +
         '<p><strong>Added:</strong> ' + esc(fullDate(whenMs)) + (d.createdBy ? " by " + esc(d.createdBy) : "") + '</p>' +
@@ -3415,7 +3439,7 @@
         (d.address ? '<p style="margin:0 0 8px">' + esc(d.address) + '</p><a class="btn btn-ghost btn-sm" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&amp;query=' + esc(encodeURIComponent(d.address)) + '">Open in Maps</a>' : '<p class="sr-faint">No address on file yet.</p>') +
         (d.leadId ? '<p class="sr-faint" style="margin-top:8px">Came in as a hot lead; the full lead history is in the timeline.</p>' : "") + "</div>" +
         '<div id="cust-lead-photos"></div>' +
-        (d.notes ? '<div class="sr-card"><h4>Customer notes</h4><p>' + esc(d.notes).replace(/\n/g, "<br>") + "</p></div>" : "") +
+        (d.notes ? '<div class="sr-card"><h4>Customer notes</h4>' + fmtNotes(d.notes) + "</div>" : "") +
 
         "</div></div>";
       var box = $("custBody");
