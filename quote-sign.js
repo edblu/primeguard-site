@@ -188,6 +188,23 @@
     $("qs-expiry").textContent = expTxt ? "Valid until " + expTxt : "";
     if (q.notes) { var n = $("qs-notes"); n.textContent = q.notes; show(n); }
 
+    // v9: Recommendations. A separate panel BELOW the total, rendered
+    // from the quote's `recommendations` array (set in the dashboard
+    // quote builder). Display only: not part of the total, nothing to
+    // sign for here; it gives the customer more work to think about.
+    var recs = Array.isArray(q.recommendations) ? q.recommendations.filter(function (r) { return r && r.label; }) : [];
+    if (recs.length) {
+      var rbox = $("qs-recs");
+      rbox.innerHTML = '<div class="qs-rec-head">Recommended for your yard</div>' +
+        '<p class="qs-rec-sub">Not part of your quote above. This is what we noticed while looking at your property, in case you want to think about adding it.</p>' +
+        recs.map(function (r) {
+          return '<div class="qs-rec"><div class="qs-rec-main"><strong>' + esc(r.label) + "</strong>" +
+            (r.why ? '<span class="qs-rec-why">' + esc(r.why) + "</span>" : "") + "</div>" +
+            (r.price ? '<span class="qs-rec-price">' + esc(r.price) + "</span>" : "") + "</div>";
+        }).join("");
+      rbox.style.display = "";
+    }
+
     $("qs-opt-full-d").textContent = "One payment, and we schedule your job right away.";
 
     // Email capture: pre-fill from the quote doc when we already have
