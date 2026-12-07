@@ -187,11 +187,14 @@
     var discAmt = (q.discountAmount != null ? Number(q.discountAmount) : Math.round(subtotal * discPct) / 100);
     var taxRate = Number(q.taxRate) || 0;
     var taxAmt = (q.taxAmount != null ? Number(q.taxAmount) : Math.round((subtotal - discAmt) * taxRate) / 100);
+    // v13 (Edwin, Dec 7, 2026): receipt style. The breakdown ALWAYS
+    // renders, Subtotal first, so every quote reads like a normal
+    // receipt: what we charge, the discount, the tax, then the total.
     var bd = $("qs-breakdown");
-    if (bd && (discPct > 0 || taxRate > 0 || regTotal > subtotal)) {
+    if (bd) {
       var bdRows = '<div class="qs-line"><span>Subtotal</span><span>' + (regTotal > subtotal ? '<span class="qs-was">' + esc(money(regTotal)) + "</span>" : "") + esc(money(subtotal)) + "</span></div>";
       if (discPct > 0) bdRows += '<div class="qs-line"><span>Discount (' + discPct + '%)</span><span class="qs-disc-val">- ' + esc(money(discAmt)) + "</span></div>";
-      if (taxRate > 0) bdRows += '<div class="qs-line"><span>Tax (' + taxRate + '%)</span><span>' + esc(money(taxAmt)) + "</span></div>";
+      if (taxRate > 0) bdRows += '<div class="qs-line"><span>Tax (' + taxRate + '%' + (q.taxCounty && q.taxCounty !== "Custom" ? ", " + esc(q.taxCounty) : "") + ')</span><span>' + esc(money(taxAmt)) + "</span></div>";
       bd.innerHTML = bdRows;
       bd.style.display = "";
     }
