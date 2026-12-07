@@ -39,6 +39,7 @@
   .qs-total { font-size: 2.1rem; font-weight: 800; color: #8a6d14; }
   .qs-was { text-decoration: line-through; color: #8a97a3; font-weight: 600; margin-right: 8px; }
   .qs-total-was { font-size: 1.3rem; text-decoration: line-through; color: #8a97a3; font-weight: 700; margin-right: 10px; }
+  .qs-disc-val { color: #1d7a3a; font-weight: 700; }
   .qs-expiry { color: #0e7c86; font-weight: 700; margin-top: 4px; }
   .qs-notes { color: #43545f; font-size: .95rem; margin-top: 8px; }
   .qs-recs { margin-top: 22px; border: 1px solid rgba(201,162,39,.45); background: rgba(201,162,39,.07); border-radius: 14px; padding: 18px; }
@@ -128,6 +129,7 @@
         <p class="qs-meta" id="qs-for"></p>
         <div class="qs-lines" id="qs-items"></div>
         <div class="qs-lines" id="qs-addons" style="display:none"></div>
+        <div class="qs-lines" id="qs-breakdown" style="display:none"></div>
         <div class="qs-total-row"><span class="qs-tlabel">Total</span><span><span class="qs-total-was" id="qs-total-was" style="display:none"></span><span class="qs-total" id="qs-total"></span></span></div>
         <p class="qs-expiry" id="qs-expiry"></p>
         <p class="qs-notes hidden" id="qs-notes"></p>
@@ -226,7 +228,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="config.js?v=20"></script>
-<script src="quote-sign.js?v=10"></script>
+<script src="quote-sign.js?v=11"></script>
 <script src="site.js?v=45"></script>
 <script src="human-chat.js"></script>
 </body>
