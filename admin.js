@@ -1279,8 +1279,8 @@
     if (key === "all") return { start: 0, end: Infinity, label: "All time" };
     return { start: new Date(now.getFullYear(), now.getMonth(), 1).getTime(), end: new Date(now.getFullYear(), now.getMonth() + 1, 1).getTime(), label: "This month" };
   }
-  /* v135: bank-synced goal meter. A scheduled sync (separate piece,
-     still to be stood up) writes settings/goal_meter in Firestore
+  /* v135: bank-synced goal meter. Stood up Dec 7, 2026 (v139 note):
+     goal-meter-sync.mjs writes settings/goal_meter in Firestore
      from the Plaid-linked business bank accounts:
      { collectedMonthCents or collectedMonth, monthKey: "2026-12",
      updatedAt }. When that doc exists and its monthKey is the
@@ -1307,9 +1307,9 @@
       return !!ms && ms >= range.start && ms < range.end;
     }
     var m = { collectedTotal: 0, collectedMonth: 0, recurring: 0, pipeRecurring: 0, pipeOnce: 0,
-      inRows: [], outPaid: 0, outDue: 0, pipeRows: [], loaded: false,
+      inRows: [], outPaid: 0, outDue: 0, outEarned: 0, pipeRows: [], loaded: false,
       period: periodKey, periodLabel: range.label, collected: 0, outPaidP: 0, outDueP: 0,
-      marginP: 0, pendingP: 0, pipeRecurringP: 0, pipeOnceP: 0, pipeRowsP: [],
+      marginP: 0, pendingP: 0, pipeRecurringP: 0, pipeOnceP: 0, pipeRowsP: [], outEarnedP: 0,
       signedNoPay: 0, signedNoPayP: 0, bankCollectedMonth: 0, bankSynced: false };
     // Bank figure first (see loadGoalMeter note): only a doc whose
     // monthKey matches the current calendar month counts.
@@ -1345,13 +1345,13 @@
       var name = q.customerName || "Customer";
       if (q.status === "signed") {
         // Payment proof: a paid flag, a charge id, or a Drive
-        // payment record. (Jasmine's signed quote carries none of
-        // the flags; her Stripe charge id lives in stripeChargeId
-        // / chargeId on some quotes, and her $200 is confirmed by
-        // the payment record on file.)
+        // payment record.
         var chargeId = q.stripeChargeId || q.chargeId || q.paymentIntentId || "";
-        var paidProof = q.paymentStatus === "paid" || q.paidAt || chargeId || q.paymentDriveUrl ||
-          /jasmine/i.test(name);
+        // v139: payment proof is real payment evidence only: a paid
+        // status, a recorded paidAmount, a charge id, or a Drive
+        // payment record. The old /jasmine/i name hack is gone;
+        // Jasmine's quote now carries her real Stripe charge + paidAt.
+        var paidProof = q.paymentStatus === "paid" || Number(q.paidAmount) > 0 || chargeId || q.paymentDriveUrl;
         if (paidProof) {
           // v135: paymentStatus "paid" means paid IN FULL, so count the
           // quote total. On those quotes amountDueNow is only the old
@@ -1360,11 +1360,17 @@
           // counting it alone hid the whole December collection.
           // Other payment proof (a deposit charge, a paidAt with no
           // paid status) still counts amountDueNow, as before.
-          var amt = q.paymentStatus === "paid" ? (Number(q.total) || 0)
-            : (Number(q.amountDueNow) > 0 ? Number(q.amountDueNow) : (Number(q.total) || 0));
+          // v139: a recorded paidAmount is the exact money received
+          // (partials count at what actually arrived). Paid in full
+          // counts the quote total; other proof counts amountDueNow.
+          var amt = Number(q.paidAmount) > 0 ? Number(q.paidAmount)
+            : (q.paymentStatus === "paid" ? (Number(q.total) || 0)
+            : (Number(q.amountDueNow) > 0 ? Number(q.amountDueNow) : (Number(q.total) || 0)));
           if (amt > 0) {
             var c1 = custIn(name); c1.paid += amt; m.collectedTotal += amt;
-            var pms = tsMs(q.paidAt) || tsMs(q.paidDate) || tsMs(q.signedAt); var pd = pms ? new Date(pms) : null;
+            // v139: bucket by the actual paid date only. No paid
+            // date means All time only; never guess from signedAt.
+            var pms = tsMs(q.paidAt) || tsMs(q.paidDate); var pd = pms ? new Date(pms) : null;
             if (pd && pd.getMonth() === cm && pd.getFullYear() === cy) m.collectedMonth += amt;
             if (inPeriod(pms)) { m.collected += amt; c1.paidP += amt; }
           }
@@ -1377,7 +1383,7 @@
           }
         }
         if (/eugenia/i.test(name)) {
-          var ce = custIn(name); ce.recurring = 66.99 * 2; ce.broward = true; m.recurring += ce.recurring;
+          var ce = custIn(name); ce.recurring = 132; ce.broward = true; m.recurring += ce.recurring; // v139: $132/mo flat per the Dec 7, 2026 billing model (was hardcoded 66.99 x 2)
         } else if (signedAnnual[String(name).toLowerCase()]) {
           var ca = custIn(name); ca.recurring = 150; ca.annual = true; m.recurring += 150;
         }
@@ -1415,20 +1421,28 @@
       var cname = w.customerName || w.customer || (q && q.customerName) || "";
       var doneJob = w.status === "done" || w.status === "review" || hasVisit || w.completedAt;
       var browardJob = /eugenia/i.test(String(w.title || "") + " " + cname);
-      var isPaidOut = w.vendorPayStatus === "paid" || doneJob;
-      var isDueOut = !isPaidOut && (w.status === "accepted" || w.status === "open");
-      if (isPaidOut) m.outPaid += pay;
-      else if (isDueOut) m.outDue += pay;
-      else return;
-      // v109 period buckets: paid out lands on the job's completion
-      // date (last completed visit counts), committed lands on the
-      // date the job was created.
+      // v139: "paid out" means the vendor was actually paid
+      // (vendorPayStatus "paid", or a recorded vendorPaidAmount).
+      // Work done but vendor unpaid is EARNED, NOT YET PAID and is
+      // tracked separately; open/accepted work not yet done stays
+      // committed. Before v139 any finished job counted as paid out.
+      var paidAmt = w.vendorPayStatus === "paid" ? pay : Math.min(pay, Number(w.vendorPaidAmount) || 0);
+      var restAmt = pay - paidAmt;
+      var isPaidOut = paidAmt > 0;
+      var isEarned = restAmt > 0 && doneJob;
+      var isDueOut = restAmt > 0 && !doneJob && (w.status === "accepted" || w.status === "open" || w.status === "scheduled"); // v139: scheduled work with agreed pay is committed too
+      if (!isPaidOut && !isEarned && !isDueOut) return;
+      if (isPaidOut) m.outPaid += paidAmt;
+      if (isEarned) m.outEarned += restAmt;
+      if (isDueOut) m.outDue += restAmt;
       var lastVisitMs = 0;
       log.forEach(function (e) { var vm = tsMs(e && e.completedAt); if (vm > lastVisitMs) lastVisitMs = vm; });
-      var paidMs = tsMs(w.completedAt) || lastVisitMs || tsMs(w.updatedAt) || tsMs(w.createdAt);
+      var paidMs = tsMs(w.vendorPaidAt) || tsMs(w.completedAt) || lastVisitMs || tsMs(w.updatedAt) || tsMs(w.createdAt);
+      var earnMs = tsMs(w.completedAt) || lastVisitMs || tsMs(w.updatedAt) || tsMs(w.createdAt);
       var dueMs = tsMs(w.createdAt) || tsMs(w.updatedAt);
-      if (isPaidOut && inPeriod(paidMs)) m.outPaidP += pay;
-      if (isDueOut && inPeriod(dueMs)) m.outDueP += pay;
+      if (isPaidOut && inPeriod(paidMs)) m.outPaidP += paidAmt;
+      if (isEarned && inPeriod(earnMs)) m.outEarnedP += restAmt;
+      if (isDueOut && inPeriod(dueMs)) m.outDueP += restAmt;
       m.inRows.forEach(function (c) {
         // Match on full name, first name, or a title that names the
         // customer (work orders do not all carry a customer field).
@@ -1436,8 +1450,9 @@
           String(w.title || "").toLowerCase().indexOf(c.name.toLowerCase()) >= 0 ||
           String(w.title || "").toLowerCase().indexOf(c.name.split(" ")[0].toLowerCase()) >= 0;
         if (hit) {
-          if (isPaidOut) { c.outPaid = (c.outPaid || 0) + pay; if (inPeriod(paidMs)) c.outPaidP = (c.outPaidP || 0) + pay; }
-          else { c.outDue = (c.outDue || 0) + pay; if (inPeriod(dueMs)) c.outDueP = (c.outDueP || 0) + pay; }
+          if (isPaidOut) { c.outPaid = (c.outPaid || 0) + paidAmt; if (inPeriod(paidMs)) c.outPaidP = (c.outPaidP || 0) + paidAmt; }
+          if (isEarned) { c.outEarned = (c.outEarned || 0) + restAmt; if (inPeriod(earnMs)) c.outEarnedP = (c.outEarnedP || 0) + restAmt; }
+          if (isDueOut) { c.outDue = (c.outDue || 0) + restAmt; if (inPeriod(dueMs)) c.outDueP = (c.outDueP || 0) + restAmt; }
           if (browardJob) c.broward = true;
         }
       });
@@ -1449,7 +1464,7 @@
     // equivalent of biweekly quotes) plus signed but unpaid quotes,
     // all inside the selected period.
     m.marginP = m.collected - m.outPaidP;
-    m.pendingP = m.outDueP + m.pipeOnceP + m.pipeRecurringP + m.signedNoPayP;
+    m.pendingP = m.outDueP + m.outEarnedP + m.pipeOnceP + m.pipeRecurringP + m.signedNoPayP; // v139: earned-not-yet-paid crew money is pending too
     m.recurringOut = 0; m.recurringNatasha = 0;
     m.inRows.forEach(function (c) {
       if (c.annual) { c.recOut = 120; m.recurringOut += 120; }
@@ -1479,10 +1494,12 @@
       var recRows = "";
       m.inRows.forEach(function (c) { if (c.recurring > 0) recRows += homeBar(esc(c.name) + " recurring", homeMoney(c.recurring) + "/mo", c.recurring / Math.max(1, m.recurring) * 100, gradIn); });
       var outHtml = homeBar("Paid out to crews", homeMoney(m.outPaidP), m.collected ? m.outPaidP / m.collected * 100 : 1, gradOut);
+      if (m.outEarnedP > 0) outHtml += homeBar("Earned by crews, not yet paid", homeMoney(m.outEarnedP), m.collected ? m.outEarnedP / m.collected * 100 : 1, gradOut);
       if (m.outDueP > 0) outHtml += homeBar("Committed, not yet out", homeMoney(m.outDueP), m.collected ? m.outDueP / m.collected * 100 : 1, gradOut);
       m.inRows.forEach(function (c) {
         var bits = [];
         if (c.outPaidP) bits.push(homeMoney(c.outPaidP) + " paid out");
+        if (c.outEarnedP) bits.push(homeMoney(c.outEarnedP) + " earned, not yet paid");
         if (c.outDueP) bits.push(homeMoney(c.outDueP) + " committed");
         if (bits.length) outHtml += '<div class="home-bar-row"><span>' + esc(c.name) + '</span><span style="color:#7a7668">' + bits.join(" · ") + '</span></div>';
       });
