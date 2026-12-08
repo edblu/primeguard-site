@@ -190,10 +190,13 @@
     // v13 (Edwin, Dec 7, 2026): receipt style. The breakdown ALWAYS
     // renders, Subtotal first, so every quote reads like a normal
     // receipt: what we charge, the discount, the tax, then the total.
+    // v14 (Edwin, Dec 7, 2026): the discount line names the commitment
+    // term when one was picked, so the customer sees why they are
+    // getting the discount ("Discount (5% · 12-month commitment)").
     var bd = $("qs-breakdown");
     if (bd) {
       var bdRows = '<div class="qs-line"><span>Subtotal</span><span>' + (regTotal > subtotal ? '<span class="qs-was">' + esc(money(regTotal)) + "</span>" : "") + esc(money(subtotal)) + "</span></div>";
-      if (discPct > 0) bdRows += '<div class="qs-line"><span>Discount (' + discPct + '%)</span><span class="qs-disc-val">- ' + esc(money(discAmt)) + "</span></div>";
+      if (discPct > 0) bdRows += '<div class="qs-line"><span>Discount (' + discPct + '%' + (q.commitmentMonths ? " · " + q.commitmentMonths + "-month commitment" : "") + ')</span><span class="qs-disc-val">- ' + esc(money(discAmt)) + "</span></div>";
       if (taxRate > 0) bdRows += '<div class="qs-line"><span>Tax (' + taxRate + '%' + (q.taxCounty && q.taxCounty !== "Custom" ? ", " + esc(q.taxCounty) : "") + ')</span><span>' + esc(money(taxAmt)) + "</span></div>";
       bd.innerHTML = bdRows;
       bd.style.display = "";
@@ -359,6 +362,23 @@
           payPanelHtml(q, "");
         show(s);
         wirePay(q);
+        // v15: ask the backend to build the signed agreement PDF right
+        // away (agreement content + signature certificate, filed in
+        // Drive and linked on the quote). Fire and forget: signing
+        // never waits on it, and if the endpoint cannot complete (its
+        // Google authorization is still pending), the agreement
+        // watcher (agreement-pdf-watch, every 15 minutes) builds and
+        // files the PDF on its next sweep.
+        try {
+          if (payEndpoint) {
+            fetch(payEndpoint, {
+              method: "POST",
+              headers: { "Content-Type": "text/plain;charset=utf-8" },
+              body: JSON.stringify({ type: "signed-agreement", quoteId: id }),
+              mode: "no-cors"
+            }).catch(function () {});
+          }
+        } catch (e) {}
       }).catch(function () {
         btn.disabled = false; btn.textContent = "Sign quote";
         err.textContent = "We could not save your signature. Check your connection and try again, or call us at (305) 930-1922.";

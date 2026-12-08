@@ -5417,7 +5417,7 @@
       qs.forEach(function (d) { var s = d.data().status; if (s === "open") open++; else if (s !== "done") active++; });
       $("as-open").textContent = open; $("as-active").textContent = active;
     });
-    liveOn("stats-q", db.collection("quotes").where("status", "==", "pending"), function (qs) { $("as-quotes").textContent = qs.size; var mb = $("pg-nav-b-quotes"); if (mb) mb.textContent = qs.size; });
+    liveOn("stats-q", db.collection("quotes").where("status", "==", "pending"), function (qs) { pgQuotesBadgeUpdate(); });
     liveOn("stats-push", db.collection("push_tokens").limit(500), function (qs) {
       var inst = 0, on = 0, instC = 0, instV = 0, onC = 0, onV = 0;
       qs.forEach(function (doc) {
@@ -7270,6 +7270,7 @@
       quoteSnapDocs = [];
       qs.forEach(function (d) { quoteSnapDocs.push(d); });
       renderQuoteList();
+      if (typeof window.pgQuotesBadgeUpdate === "function") window.pgQuotesBadgeUpdate();
     });
   }
 
@@ -7442,10 +7443,11 @@
       '<label style="margin:14px 0 6px">Optional add-ons <span style="font-weight:400;color:var(--m-faint,#999)">(the customer can add these on the sign page; not in the total unless they pick them)</span></label>' +
       '<div id="cq-addons"></div>' +
       '<button type="button" class="mini" id="cq-add-addon">Add add-on</button>' +
-      '<div class="row2" style="margin-top:14px"><label>Discount % (optional)<input type="number" id="cq-disc" min="0" max="100" step="0.5" inputmode="decimal" placeholder="0"></label>' +
-      '<label>Tax county<select id="cq-county">' + cqCountyOptions("Miami-Dade") + '</select></label></div>' +
-      '<div class="row2"><label>Tax %<input type="number" id="cq-tax" min="0" max="100" step="0.25" inputmode="decimal" value="7"></label><span></span></div>' +
-      '<p class="sr-faint" style="margin:4px 0 0">Pick the county and the tax rate fills in (2026 Florida rates). You can still type any rate by hand. The quote shows the original price, the discount, the tax, and the out-the-door total.</p>' +
+      '<div class="row2" style="margin-top:14px"><label>Commitment discount<select id="cq-commit">' + cqCommitmentOptions(0) + '</select></label>' +
+      '<label>Discount % (optional)<input type="number" id="cq-disc" min="0" max="100" step="0.5" inputmode="decimal" placeholder="0"></label></div>' +
+      '<div class="row2"><label>Tax county<select id="cq-county">' + cqCountyOptions("Miami-Dade") + '</select></label>' +
+      '<label>Tax %<input type="number" id="cq-tax" min="0" max="100" step="0.25" inputmode="decimal" value="7"></label></div>' +
+      '<p class="sr-faint" style="margin:4px 0 0">Pick a commitment term and the discount fills in: 12 months is 5% off, 6 months is 3% off the total. Pick the county and the tax rate fills in (2026 Florida rates). You can still type any rate by hand. The quote shows the original price, the discount, the tax, and the out-the-door total.</p>' +
       '<div id="cq-math" style="margin:16px 0;padding:14px 16px;border:1px solid rgba(255,255,255,.1);border-radius:12px;font-size:.95rem"></div>' +
       // v128: Recommendations section, visually separate from the quote,
       // sitting under the total. Saved as `recommendations` on the quote
@@ -7469,6 +7471,7 @@
     if (cqVendorEl) cqVendorEl.addEventListener("input", cqRecalc);
     ["cq-disc", "cq-tax"].forEach(function (id) { var el = $(id); if (el) el.addEventListener("input", cqRecalc); });
     cqWireCounty("cq-county", "cq-tax", cqRecalc);
+    cqWireCommitment("cq-commit", "cq-disc", cqRecalc);
     $("cq-add-item").addEventListener("click", function () {
       var div = document.createElement("div");
       div.innerHTML = cqItemRowHtml("", "");
@@ -7579,6 +7582,48 @@
       if (hit && parseFloat(tax.value) !== hit[1]) sel.value = "Custom";
     });
   }
+  // v136 (Edwin, Dec 7, 2026): commitment discount. Sign for a term
+  // and the discount fills in: 12 months = 5% off, 6 months = 3% off,
+  // taken off the TOTAL contract value, not per month; the monthly
+  // autopay is the reduced amount. Example: $150/mo x 12 = $1,800,
+  // 5% = $90 off, $1,710 total / $142.50 per month. Picking a term
+  // sets the Discount %; typing a different discount by hand flips
+  // the picker to Custom. The term is stored as commitmentMonths on
+  // the quote so the sign page can say why the discount exists.
+  var CQ_COMMITMENTS = [
+    { months: 0, pct: 0, label: "No commitment" },
+    { months: 6, pct: 3, label: "6 months — 3% off" },
+    { months: 12, pct: 5, label: "12 months — 5% off" }
+  ];
+  function cqCommitmentOptions(sel) {
+    var out = CQ_COMMITMENTS.map(function (c) {
+      return '<option value="' + c.months + '"' + (Number(sel) === c.months ? " selected" : "") + ">" + c.label + "</option>";
+    }).join("");
+    out += '<option value="Custom"' + (sel === "Custom" ? " selected" : "") + ">Custom discount</option>";
+    return out;
+  }
+  function cqWireCommitment(commitId, discId, recalc) {
+    var sel = $(commitId), disc = $(discId);
+    if (sel) sel.addEventListener("change", function () {
+      var hit = null;
+      CQ_COMMITMENTS.forEach(function (c) { if (String(c.months) === sel.value) hit = c; });
+      if (hit && disc) { disc.value = hit.pct ? hit.pct : ""; recalc(); }
+    });
+    if (disc) disc.addEventListener("input", function () {
+      var v = parseFloat(disc.value) || 0;
+      var hit = null;
+      CQ_COMMITMENTS.forEach(function (c) { if (c.months > 0 && c.pct === v) hit = c; });
+      if (hit) sel.value = String(hit.months);
+      else if (v > 0) sel.value = "Custom";
+      else sel.value = "0";
+    });
+  }
+  function cqCommitmentMonths(commitId) {
+    var sel = $(commitId);
+    if (!sel) return 0;
+    var m = parseInt(sel.value, 10);
+    return isNaN(m) ? 0 : m;
+  }
   // v131 (Edwin, Dec 7, 2026): discount % and tax % on every quote.
   // subtotal = line items; discount comes off the subtotal; tax is
   // figured on the discounted amount; total = the out-the-door number
@@ -7591,11 +7636,20 @@
     var grand = Math.round((afterDisc + taxAmt) * 100) / 100;
     return { subtotal: subtotal, discountAmount: discAmt, afterDiscount: afterDisc, taxAmount: taxAmt, total: grand };
   }
-  function cqBreakdownHtml(t, discPct, taxRate) {
+  function cqBreakdownHtml(t, discPct, taxRate, commitMonths) {
     var out = "Subtotal <strong>" + esc(cqMoney(t.subtotal)) + "</strong>";
-    if (discPct > 0) out += " · Discount " + discPct + "% <strong>-" + esc(cqMoney(t.discountAmount)) + "</strong>";
+    if (discPct > 0) out += " · Discount " + discPct + "%" + (commitMonths ? " (" + commitMonths + "-month commitment)" : "") + " <strong>-" + esc(cqMoney(t.discountAmount)) + "</strong>";
     if (taxRate > 0) out += " · Tax " + taxRate + "% <strong>" + esc(cqMoney(t.taxAmount)) + "</strong>";
     out += " · Total out the door <strong>" + esc(cqMoney(t.total)) + "</strong>";
+    // v136: for a monthly plan, spell out what the commitment is worth
+    // over the whole term, so staff quote the deal with confidence.
+    // The monthly figure is the after-discount amount before tax.
+    if (commitMonths && discPct > 0 && t.subtotal > 0) {
+      var was = Math.round(t.subtotal * commitMonths * 100) / 100;
+      var now = Math.round(t.afterDiscount * commitMonths * 100) / 100;
+      var save = Math.round((was - now) * 100) / 100;
+      out += '<div style="margin-top:8px">Monthly plan: <strong>' + esc(cqMoney(t.afterDiscount)) + '/mo</strong> × ' + commitMonths + ' = <strong>' + esc(cqMoney(now)) + '</strong> total (was ' + esc(cqMoney(was)) + ', you save ' + esc(cqMoney(save)) + ')</div>';
+    }
     return out;
   }
   function cqRecalc() {
@@ -7612,7 +7666,7 @@
     var pct = t.afterDiscount > 0 ? Math.round((margin / t.afterDiscount) * 100) : 0;
     var warn = t.afterDiscount < vendor;
     box.innerHTML = (vEl ? "Vendor pay " : "Vendor quote ") + "<strong>" + esc(cqMoney(vendor)) + "</strong> · Your margin <strong" +
-      (warn ? ' style="color:#ff9d9d"' : "") + ">" + esc(cqMoney(margin)) + " (" + pct + "%)</strong><br>" + cqBreakdownHtml(t, discPct, taxRate) +
+      (warn ? ' style="color:#ff9d9d"' : "") + ">" + esc(cqMoney(margin)) + " (" + pct + "%)</strong><br>" + cqBreakdownHtml(t, discPct, taxRate, cqCommitmentMonths("cq-commit")) +
       (warn ? '<div style="color:#ff9d9d;margin-top:6px;font-size:.88rem">Warning: the discounted price is below the vendor quote. PrimeGuard would lose money on this job.</div>' : "");
   }
 
@@ -7693,6 +7747,7 @@
     var subtotal = Math.round(items.reduce(function (s, it) { return s + it.amount; }, 0) * 100) / 100;
     var discPct = Math.min(100, Math.max(0, parseFloat($("cq-disc").value) || 0));
     var taxRate = Math.max(0, parseFloat($("cq-tax").value) || 0);
+    var commitMonths = cqCommitmentMonths("cq-commit");
     var totals = cqComputeTotals(subtotal, discPct, taxRate);
     var total = totals.total;
     if (!items.length || subtotal <= 0) { fail("Add at least one line item with an amount."); return; }
@@ -7712,6 +7767,7 @@
       subtotal: subtotal,
       discountPct: discPct,
       discountAmount: totals.discountAmount,
+      commitmentMonths: commitMonths,
       taxCounty: ($("cq-county") || {}).value || "",
       taxRate: taxRate,
       taxAmount: totals.taxAmount,
@@ -7873,10 +7929,11 @@
       '<label style="margin:14px 0 6px">Optional add-ons <span style="font-weight:400;color:var(--m-faint,#999)">(the customer can add these on the sign page; not in the total unless they pick them)</span></label>' +
       '<div id="ce-addons"></div>' +
       '<button type="button" class="mini" id="ce-add-addon">Add add-on</button>' +
-      '<div class="row2" style="margin-top:14px"><label>Discount % (optional)<input type="number" id="ce-disc" min="0" max="100" step="0.5" inputmode="decimal" placeholder="0" value="' + (q.discountPct ? esc(q.discountPct) : "") + '"></label>' +
-      '<label>Tax county<select id="ce-county">' + cqCountyOptions(q.taxCounty || "Custom") + '</select></label></div>' +
-      '<div class="row2"><label>Tax %<input type="number" id="ce-tax" min="0" max="100" step="0.25" inputmode="decimal" value="' + (q.taxRate != null ? esc(q.taxRate) : "0") + '"></label><span></span></div>' +
-      '<p class="sr-faint" style="margin:4px 0 0">Pick the county and the tax rate fills in (2026 Florida rates). You can still type any rate by hand. The quote shows the original price, the discount, the tax, and the out-the-door total.</p>' +
+      '<div class="row2" style="margin-top:14px"><label>Commitment discount<select id="ce-commit">' + cqCommitmentOptions(q.commitmentMonths || 0) + '</select></label>' +
+      '<label>Discount % (optional)<input type="number" id="ce-disc" min="0" max="100" step="0.5" inputmode="decimal" placeholder="0" value="' + (q.discountPct ? esc(q.discountPct) : "") + '"></label></div>' +
+      '<div class="row2"><label>Tax county<select id="ce-county">' + cqCountyOptions(q.taxCounty || "Custom") + '</select></label>' +
+      '<label>Tax %<input type="number" id="ce-tax" min="0" max="100" step="0.25" inputmode="decimal" value="' + (q.taxRate != null ? esc(q.taxRate) : "0") + '"></label></div>' +
+      '<p class="sr-faint" style="margin:4px 0 0">Pick a commitment term and the discount fills in: 12 months is 5% off, 6 months is 3% off the total. Pick the county and the tax rate fills in (2026 Florida rates). You can still type any rate by hand. The quote shows the original price, the discount, the tax, and the out-the-door total.</p>' +
       '<div id="ce-math" style="margin:16px 0;padding:14px 16px;border:1px solid rgba(255,255,255,.1);border-radius:12px;font-size:.95rem"></div>' +
       '<div style="margin:18px 0;padding:16px;border:1px solid rgba(201,162,39,.45);border-radius:12px;background:rgba(201,162,39,.06)">' +
       '<label style="margin:0 0 4px;font-size:1rem">Recommendations <span style="font-weight:400;color:var(--m-faint,#999)">(separate from the quote; the customer sees these below the total on the sign page)</span></label>' +
@@ -7907,10 +7964,11 @@
       var discPct = Math.min(100, Math.max(0, parseFloat($("ce-disc").value) || 0));
       var taxRate = Math.max(0, parseFloat($("ce-tax").value) || 0);
       var t = cqComputeTotals(subtotal, discPct, taxRate);
-      $("ce-math").innerHTML = cqBreakdownHtml(t, discPct, taxRate) + ' <span style="color:var(--m-faint,#999)">(add-ons and recommendations are not in the total)</span>';
+      $("ce-math").innerHTML = cqBreakdownHtml(t, discPct, taxRate, cqCommitmentMonths("ce-commit")) + ' <span style="color:var(--m-faint,#999)">(add-ons and recommendations are not in the total)</span>';
     }
     ["ce-disc", "ce-tax"].forEach(function (id) { var el = $(id); if (el) el.addEventListener("input", ceRecalc); });
     cqWireCounty("ce-county", "ce-tax", ceRecalc);
+    cqWireCommitment("ce-commit", "ce-disc", ceRecalc);
     var startItems = (Array.isArray(q.items) && q.items.length) ? q.items : [{ label: q.service || "Service", amount: q.total || "" }];
     startItems.forEach(function (it) { ceAppend("ce-items", cqItemRowHtml(it.label || "", it.amount != null ? it.amount : "", it.was != null ? it.was : "")); });
     (Array.isArray(q.addons) ? q.addons : []).forEach(function (a) { ceAppend("ce-addons", cqAddonRowHtml(a.label || "", a.amount != null ? a.amount : "")); });
@@ -7980,6 +8038,7 @@
     var subtotal = Math.round(items.reduce(function (s, it) { return s + it.amount; }, 0) * 100) / 100;
     var discPct = Math.min(100, Math.max(0, parseFloat($("ce-disc").value) || 0));
     var taxRate = Math.max(0, parseFloat($("ce-tax").value) || 0);
+    var commitMonths = cqCommitmentMonths("ce-commit");
     var totals = cqComputeTotals(subtotal, discPct, taxRate);
     var total = totals.total;
     if (!items.length || subtotal <= 0) { fail("Add at least one line item with an amount."); return; }
@@ -7996,6 +8055,7 @@
       subtotal: subtotal,
       discountPct: discPct,
       discountAmount: totals.discountAmount,
+      commitmentMonths: commitMonths,
       taxCounty: ($("ce-county") || {}).value || "",
       taxRate: taxRate,
       taxAmount: totals.taxAmount,
@@ -8090,6 +8150,7 @@
           (metaBits.length ? '<div class="q94-meta">' + metaBits.join(" · ") + '</div>' : "") +
           '<div class="q94-actions"><button type="button" class="mini" data-cqcopylink="' + esc(link) + '">Copy sign link</button>' +
           (vdCanEdit() ? '<button type="button" class="mini" data-cqedit="' + it.id + '">Edit prices</button>' : "") +
+          (vdCanEdit() ? '<button type="button" class="mini" style="border-color:#2e7d32;color:#9e9" data-cqsign="' + it.id + '">Mark signed</button>' : "") +
           (vdCanEdit() ? '<button type="button" class="mini" style="border-color:#a33;color:#e88" data-cqdel="' + it.id + '">Delete</button>' : "") +
           '<span class="q94-status-text">' + statusText + '</span></div>' +
         '</div>' : "");
@@ -8106,6 +8167,33 @@
     pbox.querySelectorAll("[data-cqedit]").forEach(function (b) {
       b.addEventListener("click", function () { openQuoteEditor(b.getAttribute("data-cqedit")); });
     });
+  }
+  function markCustomerQuoteSigned(id) {
+    // v137 (Edwin, Dec 7, 2026): manual override for Awaiting signature.
+    // When a customer signs outside the link (in person, on paper, or the
+    // live list did not clear a duplicate), staff can mark the quote
+    // signed here. It moves to Contracts through the same listener and
+    // cqHandleSigned side effects as a real online signing.
+    if (!vdCanEdit()) return;
+    var row = null;
+    for (var i = 0; i < cqAwaitingRows.length; i++) if (cqAwaitingRows[i].id === id) { row = cqAwaitingRows[i]; break; }
+    if (!row) return;
+    var q = row.q || {};
+    var name = q.customerName || "this customer";
+    var signer = prompt("Who signed the agreement for " + name + "? Type their full name:", q.customerName || "");
+    if (signer === null) return;
+    signer = String(signer || "").trim() || name;
+    if (!confirm("Mark the quote for " + name + " (" + (cqMoney(q.total) || "no total") + ") as signed by " + signer + "? It will leave Awaiting signature and move to Contracts.")) return;
+    db.collection("customer_quotes").doc(id).update({
+      status: "signed",
+      signedName: signer,
+      signedAt: firebase.firestore.FieldValue.serverTimestamp(),
+      signedVia: "manual-dashboard",
+      updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+    }).then(function () {
+      logActivity("Manually marked quote signed: " + name);
+      loadCustomerQuotes();
+    }).catch(function (e) { alert("Could not mark signed: " + (e.message || e)); });
   }
   function deleteCustomerQuote(id) {
     // v116 (Edwin, Nov 30, 2026): Natasha (staff) must be able to delete
@@ -8147,6 +8235,7 @@
         signed.forEach(function (it) { cqSignedIds[it.id] = true; });
         if (typeof window.pgRenderQuoteList === "function") window.pgRenderQuoteList();
         cqAwaitingRows = awaiting;
+        if (typeof window.pgQuotesBadgeUpdate === "function") window.pgQuotesBadgeUpdate();
         renderAwaitingQuoteList();
         signed.forEach(function (it) { cqHandleSigned(it.id, it.q); });
       },
@@ -8684,6 +8773,22 @@
     liveOn("contracts", db.collection("customer_quotes").orderBy("createdAt", "desc").limit(100), function (qs) {
         var signed = [];
         qs.forEach(function (d) { var q = d.data(); if (q && q.status === "signed") signed.push({ id: d.id, q: q }); });
+        // v137: the listener above reads orderBy("createdAt").limit(100),
+        // which silently drops any signed quote that is older than the
+        // 100 newest quotes or is missing a createdAt field. Merge the
+        // authoritative signed set (status equality, no ordering, no
+        // limit) so EVERY signed agreement lists in Contracts, always.
+        // The listener itself is unchanged: its cache also feeds the
+        // home money math.
+        db.collection("customer_quotes").where("status", "==", "signed").get().then(function (extra) {
+          var seenCt = {};
+          signed.forEach(function (s) { seenCt[s.id] = true; });
+          extra.forEach(function (d) {
+            if (seenCt[d.id]) return;
+            var q2 = d.data();
+            if (q2 && q2.status === "signed") signed.push({ id: d.id, q: q2 });
+          });
+        }).catch(function () {}).then(function () {
         var badge = $("pg-nav-b-contracts");
         if (badge) { badge.textContent = signed.length; badge.style.display = signed.length ? "" : "none"; }
         if (!signed.length) { box.innerHTML = '<p style="color:var(--faint)">No signed contracts yet. The first signed agreement lands here.</p>'; return; }
@@ -8730,6 +8835,7 @@
             renderContracts();
           });
         }).catch(function () { box.innerHTML = '<p style="color:var(--faint)">Contracts could not load just now.</p>'; });
+        });
       },
       function () { box.innerHTML = '<p style="color:var(--faint)">Contracts could not load just now.</p>'; });
   }
@@ -8781,7 +8887,7 @@
                 (email ? " \u00b7 " + esc(email) : "") +
                 (typeof q.marketingOptIn === "boolean" ? " \u00b7 Marketing: " + (q.marketingOptIn ? "Yes" : "No") : "") + '</small></div>' +
                 (paid ? '<span class="pill p-done">Paid</span>' : (due > 0 ? '<span class="pill p-pend">' + esc(cqMoney(due)) + ' due</span>' : '<span class="pill p-done">Signed</span>')) +
-                (q.agreementDriveUrl ? '<a class="mini" style="text-decoration:none" target="_blank" rel="noopener" href="' + esc(q.agreementDriveUrl) + '">Signed agreement</a>' : "") +
+                (q.agreementDriveUrl ? '<a class="mini" style="text-decoration:none" target="_blank" rel="noopener" href="' + esc(q.agreementDriveUrl) + '">Signed agreement</a>' : '<span class="pill" style="opacity:.6">Agreement PDF pending</span>') +
                 (custId ? '<button type="button" class="mini" data-contract-cust="' + esc(custId) + '">Open in CRM</button>' : "") +
                 '<button type="button" class="mini" data-contract-detail="' + esc(it.id) + '">Quote details</button>';
               // v97: the signed quote's full line-item detail expands
@@ -9535,6 +9641,7 @@
     if (d.custedit) openCustomerForm(d.custedit);
     if (d.custdel) deleteCustomer(d.custdel);
     if (d.cqdel) deleteCustomerQuote(d.cqdel);
+    if (d.cqsign) markCustomerQuoteSigned(d.cqsign);
     if (d.wofilter) { woFilter = d.wofilter; renderWorkOrders(); }
     if (d.wotocrm) {
       makeCustomerFromWO(d.wotocrm).then(function () { renderWorkOrders(); })
@@ -9923,6 +10030,17 @@
     var qs = liveCache["stats-q"];
     return qs && typeof qs.size === "number" ? qs.size : 0;
   }
+  // v137 (Edwin, Dec 7, 2026): the "Quotes to review" tile and nav badge
+  // used to count ONLY pending vendor quotes, so they read 0 while 18
+  // customer quotes sat in Awaiting signature. The badge now counts all
+  // open work on the Quotes tab: still-open vendor quotes plus customer
+  // quotes awaiting signature (sent + prepared).
+  function pgQuotesBadgeUpdate() {
+    var total = pgQuotesOpenCount() + (cqAwaitingRows ? cqAwaitingRows.length : 0);
+    var tile = $("as-quotes"); if (tile) tile.textContent = total;
+    var mb = $("pg-nav-b-quotes"); if (mb) mb.textContent = total;
+  }
+  window.pgQuotesBadgeUpdate = pgQuotesBadgeUpdate;
   function pgCqCounts() {
     var sent = 0, signed = 0, paid = 0, due = 0;
     pgSnapDocs("contracts").forEach(function (r) {
@@ -9932,7 +10050,7 @@
       if (q.paidAt) paid++;
       else if ((Number(q.amountDueNow) || 0) > 0) due++;
     });
-    pgSnapDocs("cq").forEach(function (r) { if (r.d.status === "sent") sent++; });
+    pgSnapDocs("cq").forEach(function (r) { if (r.d.status === "sent" || r.d.status === "prepared") sent++; });
     return { sent: sent, signed: signed, paid: paid, due: due };
   }
   function pgChip(label, count, attrs, active) {
