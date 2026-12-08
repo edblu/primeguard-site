@@ -1533,9 +1533,14 @@
     // money panel math (signed customers), not a customer count.
     var hm = homeMoneyCalc();
     var pct = Math.round(hm.recurring / 10000 * 1000) / 10;
+    // v134 (Edwin, Dec 7, 2026): the hero goal bar runs on money
+    // COLLECTED this month (paid quotes, bucketed by paidAt), so the
+    // bar moves up every time a payment lands and is recorded paid.
+    // Recurring revenue stays in the sub text and the bars below.
+    var goalPct = Math.round(hm.collectedMonth / 10000 * 1000) / 10;
     sub.textContent = hm.signedCount + (hm.signedCount === 1 ? " paying customer" : " paying customers") + " · " + homeMoney(hm.recurring) + " a month recurring · " + done + (done === 1 ? " job" : " jobs") + " completed · " + c.total + " active leads";
-    if ($("home-goal-bar")) $("home-goal-bar").style.width = Math.max(1, pct) + "%";
-    if ($("home-goal-pct")) $("home-goal-pct").textContent = pct + "% there: " + homeMoney(hm.recurring) + " of $10,000 a month in recurring revenue";
+    if ($("home-goal-bar")) $("home-goal-bar").style.width = Math.max(1, Math.min(100, goalPct)) + "%";
+    if ($("home-goal-pct")) $("home-goal-pct").textContent = goalPct + "% there: " + homeMoney(hm.collectedMonth) + " collected this month of the $10,000 goal · " + homeMoney(hm.recurring) + " a month recurring";
     if ($("home-donut")) $("home-donut").innerHTML = homeDonutSvg(c);
     if ($("home-legend")) $("home-legend").innerHTML =
       '<div class="home-legend"><span><span class="home-dot" style="background:#0e7c86"></span>New</span><strong>' + c.new + '</strong></div>' +
