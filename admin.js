@@ -1271,6 +1271,26 @@
     if (key === "all") return { start: 0, end: Infinity, label: "All time" };
     return { start: new Date(now.getFullYear(), now.getMonth(), 1).getTime(), end: new Date(now.getFullYear(), now.getMonth() + 1, 1).getTime(), label: "This month" };
   }
+  /* v135: bank-synced goal meter. A scheduled sync (separate piece,
+     still to be stood up) writes settings/goal_meter in Firestore
+     from the Plaid-linked business bank accounts:
+     { collectedMonthCents or collectedMonth, monthKey: "2026-12",
+     updatedAt }. When that doc exists and its monthKey is the
+     current month, the hero goal bar runs on the BANK figure (money
+     that actually landed). Otherwise it falls back to the
+     quote-based collectedMonth below. No figure is ever invented:
+     no doc, a stale month, or a bad amount all mean fallback. */
+  var goalMeterData = null, goalMeterStarted = false;
+  function loadGoalMeter() {
+    if (goalMeterStarted) return;
+    goalMeterStarted = true;
+    try {
+      liveOn("goal-meter", db.collection("settings").doc("goal_meter"), function (ds) {
+        goalMeterData = (ds && ds.exists) ? (ds.data() || {}) : null;
+        try { renderHomeDash(); } catch (e) {}
+      }, function () { goalMeterData = null; goalMeterStarted = false; });
+    } catch (e) { goalMeterData = null; goalMeterStarted = false; }
+  }
   function homeMoneyCalc(periodKey) {
     periodKey = periodKey || "all";
     var range = homePeriodRange(periodKey);
@@ -1282,7 +1302,19 @@
       inRows: [], outPaid: 0, outDue: 0, pipeRows: [], loaded: false,
       period: periodKey, periodLabel: range.label, collected: 0, outPaidP: 0, outDueP: 0,
       marginP: 0, pendingP: 0, pipeRecurringP: 0, pipeOnceP: 0, pipeRowsP: [],
-      signedNoPay: 0, signedNoPayP: 0 };
+      signedNoPay: 0, signedNoPayP: 0, bankCollectedMonth: 0, bankSynced: false };
+    // Bank figure first (see loadGoalMeter note): only a doc whose
+    // monthKey matches the current calendar month counts.
+    try {
+      var gmNow = new Date();
+      var gmKey = gmNow.getFullYear() + "-" + ("0" + (gmNow.getMonth() + 1)).slice(-2);
+      if (goalMeterData && String(goalMeterData.monthKey || "") === gmKey) {
+        var gmAmt = NaN;
+        if (goalMeterData.collectedMonthCents != null && goalMeterData.collectedMonthCents !== "") gmAmt = Number(goalMeterData.collectedMonthCents) / 100;
+        else if (goalMeterData.collectedMonth != null && goalMeterData.collectedMonth !== "") gmAmt = Number(goalMeterData.collectedMonth);
+        if (!isNaN(gmAmt) && gmAmt >= 0) { m.bankCollectedMonth = gmAmt; m.bankSynced = true; }
+      }
+    } catch (e) {}
     var cqs = [];
     try { cqs = pgSnapDocs("contracts"); } catch (e) {}
     if (!cqs.length) { try { cqs = pgSnapDocs("cq"); } catch (e) {} }
@@ -1313,10 +1345,18 @@
         var paidProof = q.paymentStatus === "paid" || q.paidAt || chargeId || q.paymentDriveUrl ||
           /jasmine/i.test(name);
         if (paidProof) {
-          var amt = Number(q.amountDueNow) > 0 ? Number(q.amountDueNow) : (Number(q.total) || 0);
+          // v135: paymentStatus "paid" means paid IN FULL, so count the
+          // quote total. On those quotes amountDueNow is only the old
+          // deposit figure (Zach Melendez: $38 due-now on a $190 quote
+          // that Books verifies was paid in full on Dec 7, 2026), and
+          // counting it alone hid the whole December collection.
+          // Other payment proof (a deposit charge, a paidAt with no
+          // paid status) still counts amountDueNow, as before.
+          var amt = q.paymentStatus === "paid" ? (Number(q.total) || 0)
+            : (Number(q.amountDueNow) > 0 ? Number(q.amountDueNow) : (Number(q.total) || 0));
           if (amt > 0) {
             var c1 = custIn(name); c1.paid += amt; m.collectedTotal += amt;
-            var pms = tsMs(q.paidAt) || tsMs(q.signedAt); var pd = pms ? new Date(pms) : null;
+            var pms = tsMs(q.paidAt) || tsMs(q.paidDate) || tsMs(q.signedAt); var pd = pms ? new Date(pms) : null;
             if (pd && pd.getMonth() === cm && pd.getFullYear() === cy) m.collectedMonth += amt;
             if (inPeriod(pms)) { m.collected += amt; c1.paidP += amt; }
           }
@@ -1525,6 +1565,7 @@
   }
   function renderHomeDashReal() {
     var sub = $("home-goal-sub"); if (!sub) return;
+    try { loadGoalMeter(); } catch (e) {}
     var c = homeStageCounts();
     var signed = (custRows || []).filter(function (r) { return (r.d || {}).annualContract === "signed"; }).length;
     var review = (woOrders || []).filter(function (r) { return (r.d || {}).status === "review"; });
@@ -1537,10 +1578,14 @@
     // COLLECTED this month (paid quotes, bucketed by paidAt), so the
     // bar moves up every time a payment lands and is recorded paid.
     // Recurring revenue stays in the sub text and the bars below.
-    var goalPct = Math.round(hm.collectedMonth / 10000 * 1000) / 10;
+    // v135: when the bank-synced settings/goal_meter doc is current
+    // for this month, its figure wins over the quote-based one and
+    // the pct line says so ("bank synced").
+    var goalCollected = hm.bankSynced ? hm.bankCollectedMonth : hm.collectedMonth;
+    var goalPct = Math.round(goalCollected / 10000 * 1000) / 10;
     sub.textContent = hm.signedCount + (hm.signedCount === 1 ? " paying customer" : " paying customers") + " · " + homeMoney(hm.recurring) + " a month recurring · " + done + (done === 1 ? " job" : " jobs") + " completed · " + c.total + " active leads";
     if ($("home-goal-bar")) $("home-goal-bar").style.width = Math.max(1, Math.min(100, goalPct)) + "%";
-    if ($("home-goal-pct")) $("home-goal-pct").textContent = goalPct + "% there: " + homeMoney(hm.collectedMonth) + " collected this month of the $10,000 goal · " + homeMoney(hm.recurring) + " a month recurring";
+    if ($("home-goal-pct")) $("home-goal-pct").textContent = goalPct + "% there: " + homeMoney(goalCollected) + " collected this month of the $10,000 goal" + (hm.bankSynced ? " (bank synced)" : "") + " · " + homeMoney(hm.recurring) + " a month recurring";
     if ($("home-donut")) $("home-donut").innerHTML = homeDonutSvg(c);
     if ($("home-legend")) $("home-legend").innerHTML =
       '<div class="home-legend"><span><span class="home-dot" style="background:#0e7c86"></span>New</span><strong>' + c.new + '</strong></div>' +
