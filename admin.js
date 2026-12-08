@@ -1261,6 +1261,14 @@
   var homeMoneyPeriod = "month", homeMoneyView = "totals";
   function homePeriodRange(key) {
     var now = new Date();
+    // v138 (Edwin, Dec 7, 2026): per-day and per-week views.
+    if (key === "day") {
+      return { start: new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime(), end: new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime(), label: "Today" };
+    }
+    if (key === "week") {
+      var ws = new Date(now.getFullYear(), now.getMonth(), now.getDate() - now.getDay());
+      return { start: ws.getTime(), end: new Date(ws.getFullYear(), ws.getMonth(), ws.getDate() + 7).getTime(), label: "This week" };
+    }
     if (key === "lastmonth") {
       return { start: new Date(now.getFullYear(), now.getMonth() - 1, 1).getTime(), end: new Date(now.getFullYear(), now.getMonth(), 1).getTime(), label: "Last month" };
     }
@@ -1512,7 +1520,7 @@
       var controlsHtml =
         '<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px">' +
         '<label style="font-size:.8rem;color:#7a7668">Period <select id="home-money-period" style="' + selStyle + '">' +
-        hmOpts(homeMoneyPeriod, [["month", "This month"], ["lastmonth", "Last month"], ["quarter", "This quarter"], ["all", "All time"]]) + "</select></label>" +
+        hmOpts(homeMoneyPeriod, [["day", "Today"], ["week", "This week"], ["month", "This month"], ["lastmonth", "Last month"], ["quarter", "This quarter"], ["all", "All time"]]) + "</select></label>" +
         '<label style="font-size:.8rem;color:#7a7668">View <select id="home-money-view" style="' + selStyle + '">' +
         hmOpts(homeMoneyView, [["totals", "Totals"], ["byperson", "By person"]]) + "</select></label></div>";
       function hmCard(label, valueHtml) {
@@ -3736,7 +3744,17 @@
   function pgWireCollapsible(card) {
     if (!card || card.getAttribute("data-pgcoll")) return;
     var h = null;
-    for (var i = 0; i < card.children.length; i++) { if (card.children[i].tagName === "H4") { h = card.children[i]; break; } }
+    // v138 (Edwin, Dec 7, 2026): home page cards (.home-card, H3 header,
+    // or the .home-kick line when there is no H3) fold the same way as
+    // the .sr-card info cards have since v127.
+    var isHome = card.classList && card.classList.contains("home-card");
+    for (var i = 0; i < card.children.length; i++) {
+      var ch = card.children[i];
+      if (ch.tagName === "H4" || (isHome && ch.tagName === "H3")) { h = ch; break; }
+    }
+    if (!h && isHome) {
+      for (var k = 0; k < card.children.length; k++) { if (card.children[k].classList && card.children[k].classList.contains("home-kick")) { h = card.children[k]; break; } }
+    }
     if (!h) return;
     card.setAttribute("data-pgcoll", "1");
     var scope = "";
@@ -3766,7 +3784,7 @@
   function pgWireCollapsibles() {
     if (pgCollWiring) return;
     pgCollWiring = true;
-    try { document.querySelectorAll(".sr-card").forEach(pgWireCollapsible); } catch (e) {}
+    try { document.querySelectorAll(".sr-card, .home-card").forEach(pgWireCollapsible); } catch (e) {}
     pgCollWiring = false;
   }
   if (window.MutationObserver && document.body) {
@@ -8721,8 +8739,8 @@
         '<div style="font-size:.9rem;margin-bottom:6px">Next service: <strong>' + esc(nextTxt) + '</strong> \u00b7 ' + esc(p.freq) + '</div>' +
         (p.primaryWoId ?
           '<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:end">' +
-          '<label style="font-size:.8rem">Next visit date<br><input type="date" class="rp-date-input" data-rpwhich="next" data-rpidx="' + idx + '" value="' + (p.nextMs ? localDateKey(new Date(p.nextMs)) : "") + '"></label>' +
           '<label style="font-size:.8rem">Last visit done<br><input type="date" class="rp-date-input" data-rpwhich="last" data-rpidx="' + idx + '" value="' + (p.lastDoneMs ? localDateKey(new Date(p.lastDoneMs)) : "") + '"></label>' +
+          '<label style="font-size:.8rem">Next visit date<br><input type="date" class="rp-date-input" data-rpwhich="next" data-rpidx="' + idx + '" value="' + (p.nextMs ? localDateKey(new Date(p.nextMs)) : "") + '"></label>' +
           '</div><div style="font-size:.75rem;color:var(--faint);margin-top:4px">Pick a date and it saves right away.</div>'
           : '<div style="font-size:.8rem;color:var(--faint)">No work order on this plan yet, so dates cannot be edited yet.</div>') +
         // v120 (Edwin, Nov 30, 2026): the plan's options live inside
