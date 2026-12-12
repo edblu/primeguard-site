@@ -6540,13 +6540,15 @@
       opts += '<option value="' + v.id + '"' + (w.vendorId === v.id ? " selected" : "") + ">" + esc(label) + "</option>";
     });
     var html = assignLine + '<span class="wo-assign-wrap" style="display:inline-flex;gap:6px;align-items:center;flex-wrap:wrap"><select data-woassignsel="' + esc(id) + '">' + opts + "</select>" +
-      ' <button class="mini" type="button" data-woassign="' + esc(id) + '">Assign vendor</button></span>';
+      ' <button class="mini" type="button" data-woassign="' + esc(id) + '">Assign vendor</button>' +
+      ' <input type="number" min="0" step="0.01" inputmode="decimal" data-woassignprice="' + esc(id) + '" placeholder="Agreed $ (optional)" style="width:130px"></span>';
     if (w.vendorId) {
       html += ' <button type="button" class="mini danger" data-wounassign="' + esc(id) + '">Unassign vendor</button>' +
         '<div style="color:#7a7668;margin-top:4px">Assigned to ' + esc(w.vendorBusiness || "a vendor") + ". Assigning another vendor switches the job to them and notifies them; unassigning reopens it to all vendors.</div>";
     } else {
       html += '<div style="color:#7a7668;margin-top:4px">No vendor on this job yet. Assigning puts the vendor on it right away and notifies them.</div>';
     }
+    html += '<div style="color:#7a7668;margin-top:4px">If you already agreed a price with the vendor, enter it here. The job is assigned at that price and the vendor is not asked to submit a quote.</div>';
     return html;
   }
 
@@ -6558,6 +6560,15 @@
     var v = null;
     (woVendorCache || []).forEach(function (x) { if (x.id === vendorId) v = x; });
     var vendorName = (v && (v.business || v.name)) || "the selected vendor";
+    // Dec 12, 2026 (Edwin): optional agreed price. Natasha often settles
+    // the price with the vendor personally before assigning; when she
+    // types it here the job is assigned AT that price (payAgreed, the
+    // same field the approve-quote flow writes) and, on a quote
+    // request, the vendor is never asked to submit a quote.
+    var priceEl = wrap ? wrap.querySelector("[data-woassignprice]") : null;
+    var agreedPrice = priceEl ? Math.round((parseFloat(priceEl.value) || 0) * 100) / 100 : 0;
+    if (!(agreedPrice > 0)) agreedPrice = 0;
+    var agreedTxt = "$" + agreedPrice.toFixed(2);
     var local = null;
     woOrders.forEach(function (x) { if (x.id === id) local = x.d; });
     var begin = function (w) {
@@ -6569,6 +6580,9 @@
       var msg = w.vendorId
         ? "Switch \"" + name + "\" from " + (w.vendorBusiness || "the current vendor") + " to " + vendorName + "? " + vendorName + " will be notified and the job will show as accepted on their record."
         : "Assign \"" + name + "\" to " + vendorName + "? " + vendorName + " will be notified and the job will show as accepted on their record.";
+      if (agreedPrice > 0) {
+        msg += " The job will be assigned at the agreed price of " + agreedTxt + ". The vendor will be notified and will NOT be asked to submit a quote.";
+      }
       if (!confirm(msg)) return;
       var asUpd = {
         vendorId: vendorId,
@@ -6579,14 +6593,59 @@
         vendorNotifyTarget: vendorId,
         vendorNotifyRequestedAt: firebase.firestore.FieldValue.serverTimestamp()
       };
+      if (agreedPrice > 0) {
+        asUpd.payAgreed = String(agreedPrice);
+        if (w.kind === "quote_request") {
+          // Mirror a submitted portal quote so the portal stops asking
+          // this vendor for a price on this request.
+          asUpd.quoteSubmitted = true;
+          asUpd.vendorOneTimeTotal = agreedPrice;
+          asUpd.vendorPerVisitTotal = 0;
+          asUpd.vendorQuoteItems = [];
+        }
+      }
       // v109: stamp who assigned on the work order itself and clear
       // any older unassigned stamp.
       Object.assign(asUpd, woAssignedStamp());
-      db.collection("work_orders").doc(id).update(asUpd).then(function () {
-        logActivity("Assigned vendor " + vendorName + " to work order: " + name);
-        if (woNoteId === id) closeWorkOrderNotes();
-        loadAll();
-      }).catch(function (e) { alert("Could not assign vendor: " + (e.message || e)); });
+      var doAssign = function (quoteFailed) {
+        db.collection("work_orders").doc(id).update(asUpd).then(function () {
+          logActivity("Assigned vendor " + vendorName + " to work order: " + name + (agreedPrice > 0 ? " at agreed price " + agreedTxt : ""));
+          if (quoteFailed) alert("The vendor was assigned and the agreed price was set on the job, but the quote record could not be created. The price is on the work order; let the office know if the quote record is needed.");
+          if (woNoteId === id) closeWorkOrderNotes();
+          loadAll();
+        }).catch(function (e) { alert("Could not assign vendor: " + (e.message || e)); });
+      };
+      if (agreedPrice > 0 && w.kind === "quote_request") {
+        // Pre-approved quotes record, mirroring a portal submission, so
+        // Quotes to Review and the quote builder see the agreed price.
+        // If this write fails the assignment still goes through with
+        // the price on the work order itself.
+        db.collection("quotes").add({
+          workOrderId: id,
+          vendorId: vendorId,
+          vendorBusiness: vendorName,
+          vendorPhone: (v && v.phone) || "",
+          price: String(agreedPrice),
+          items: [],
+          oneTimeTotal: agreedPrice,
+          perVisitTotal: 0,
+          duration: "",
+          notes: "Price agreed directly with the office before assignment.",
+          vendorNotes: "",
+          materialsCost: 0,
+          materialsBy: "vendor",
+          laborCost: agreedPrice,
+          earliestStart: null,
+          customerNote: "",
+          addons: [],
+          quotePdfUrl: null,
+          status: "approved",
+          source: "office_agreed",
+          createdAt: firebase.firestore.FieldValue.serverTimestamp()
+        }).then(function () { doAssign(false); }).catch(function () { doAssign(true); });
+      } else {
+        doAssign(false);
+      }
     };
     if (local) begin(local);
     else db.collection("work_orders").doc(id).get().then(function (snap) { begin(snap.exists ? snap.data() : null); }).catch(function () { begin(null); });
@@ -8248,8 +8307,22 @@
     }
     if (!confirm("Delete the awaiting-signature quote for " + name + (amt ? " (" + amt + ")" : "") + "? This cannot be undone.")) return;
     db.collection("customer_quotes").doc(id).delete().then(function () {
-      logActivity("Deleted awaiting quote: " + name);
-      loadCustomerQuotes();
+      // Dec 12, 2026 (Edwin): the quote's auto follow-up tasks
+      // (collection tasks, entityType "customer_quote", entityId equal
+      // to this quote) are deleted with the quote, otherwise staff
+      // keep getting follow-up reminders for a quote that no longer
+      // exists. Cleanup failures never block the deletion itself.
+      db.collection("tasks").where("entityId", "==", id).get().then(function (qs) {
+        var jobs = [];
+        qs.forEach(function (td) {
+          var t = td.data() || {};
+          if (t.entityType === "customer_quote") jobs.push(td.ref.delete().catch(function () {}));
+        });
+        return Promise.all(jobs).then(function () { return jobs.length; });
+      }).catch(function () { return 0; }).then(function (removed) {
+        logActivity("Deleted awaiting quote: " + name + (removed ? " (and " + removed + " linked follow-up task" + (removed === 1 ? "" : "s") + ")" : ""));
+        loadCustomerQuotes();
+      });
     }).catch(function (e) { alert("Could not delete quote: " + (e.message || e)); });
   }
   function loadCustomerQuotes() {
@@ -9073,6 +9146,7 @@
         business: v.business || v.name || "Vendor",
         name: v.name || "",
         email: v.email || "",
+        phone: v.phone || "",
         status: st
       });
     });
@@ -9463,6 +9537,42 @@
       tsel.value = leadTemp(leadData);
     });
   });
+
+  /* Task Open button resolver (Edwin, Dec 12, 2026): the Tasks list
+     renders an Open button for every task carrying an entityType and
+     entityId, but the click handler only knew vendor / work_order /
+     hot_lead / customer. Tasks linked to a customer quote (the auto
+     quote follow-ups), older "lead" tasks (their entityId is a
+     hot_leads doc id), and one-off types like "government_bid",
+     "partner", "other" or the string "undefined" silently did
+     nothing, so staff had to open a second dashboard to find the
+     record. Known types open directly; anything else resolves the id
+     against the collections in order and opens the first record that
+     exists. */
+  function openTaskEntity(type, id) {
+    if (!id) { alert("That linked record could not be found. It may have been deleted."); return; }
+    if (type === "vendor") { openVendor(id); return; }
+    if (type === "work_order") { openWorkOrderNotes(id); return; }
+    if (type === "hot_lead" || type === "lead") { openHotLeadNotes(id); return; }
+    if (type === "customer") { openCustomer(id); return; }
+    if (type === "customer_quote") { openQuoteEditor(id); return; }
+    var tries = [
+      ["hot_leads", openHotLeadNotes],
+      ["customer_quotes", openQuoteEditor],
+      ["work_orders", openWorkOrderNotes],
+      ["customers", openCustomer],
+      ["vendors", openVendor]
+    ];
+    var step = function (i) {
+      if (i >= tries.length) { alert("That linked record could not be found. It may have been deleted."); return; }
+      db.collection(tries[i][0]).doc(id).get().then(function (snap) {
+        if (snap.exists) tries[i][1](id);
+        else step(i + 1);
+      }).catch(function () { step(i + 1); });
+    };
+    step(0);
+  }
+
   document.addEventListener("click", function (e) {
     var t = e.target, d = t.dataset;
     var hlActionEl = t.closest ? t.closest("[data-hlstagefilter],[data-hltempfilter],[data-hldetail],[data-hlstep],[data-hlpark],[data-hlrevive]") : null;
@@ -9595,10 +9705,7 @@
     }
     if (d.fuopen) {
       var fp = d.fuopen.split("|");
-      if (fp[0] === "vendor") openVendor(fp[1]);
-      else if (fp[0] === "work_order") openWorkOrderNotes(fp[1]);
-      else if (fp[0] === "hot_lead") openHotLeadNotes(fp[1]);
-      else if (fp[0] === "customer") openCustomer(fp[1]);
+      openTaskEntity(fp[0], fp[1]);
     }
     if (d.fusnooze) {
       var nref = db.collection("item_notes").doc(d.fusnooze);

@@ -406,6 +406,7 @@
       alert_checklist_post: " step(s).",
       photo_setup: "Photo upload is being set up. Please send photos by text for now.",
       upload_failed: "Upload failed",
+      up_partial: "Uploaded {ok} of {total} photos. The ones that failed can be tried again.",
       q_pick_first: "Pick the quote request first.",
       q_uploading: "Uploading quote...",
       q_submitting: "Submitting...",
@@ -787,6 +788,7 @@
       alert_checklist_post: " paso(s).",
       photo_setup: "La subida de fotos se está configurando. Por ahora envía las fotos por mensaje de texto.",
       upload_failed: "La subida falló",
+      up_partial: "Se subieron {ok} de {total} fotos. Las que fallaron se pueden intentar de nuevo.",
       q_pick_first: "Elige primero la solicitud de cotización.",
       q_uploading: "Subiendo cotización...",
       q_submitting: "Enviando...",
@@ -2923,37 +2925,71 @@
   });
 
   // ---------- Photo upload via Apps Script + Drive ----------
+  // Dec 12, 2026 (Edwin): chunked, fault-tolerant uploads. The old
+  // version read every selected file and sent ONE POST, and its
+  // per-file reader had no error handler: a single photo the browser
+  // could not decode (for example an iPhone HEIC) hung the whole
+  // batch forever with no message, so in practice vendors could only
+  // upload one photo at a time. Now every file resolves to a payload
+  // or null (never hangs), photos go up three at a time in sequence,
+  // each successful chunk lands on the work order right away, and the
+  // vendor is told the final count when anything failed.
   function uploadPhotos(woId, files) {
     var endpoint = (window.SITE_CONFIG && window.SITE_CONFIG.photoEndpoint) || "";
     if (!endpoint) { alert(t("photo_setup")); return; }
-    var readers = Array.prototype.map.call(files, function (f) {
+    var totalFiles = files.length;
+    function readOne(f) {
       return new Promise(function (res) {
+        var settled = false;
+        function finish(val) { if (!settled) { settled = true; res(val); } }
         var img = new Image();
         img.onload = function () {
-          var max = 1600, r = Math.min(1, max / Math.max(img.width, img.height));
-          var c = document.createElement("canvas");
-          c.width = Math.round(img.width * r); c.height = Math.round(img.height * r);
-          c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
-          res({ filename: f.name, mimeType: "image/jpeg", data: c.toDataURL("image/jpeg", 0.82).split(",")[1] });
+          try {
+            var max = 1600, r = Math.min(1, max / Math.max(img.width, img.height));
+            var c = document.createElement("canvas");
+            c.width = Math.round(img.width * r); c.height = Math.round(img.height * r);
+            c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+            finish({ filename: f.name, mimeType: "image/jpeg", data: c.toDataURL("image/jpeg", 0.82).split(",")[1] });
+          } catch (e) { finish(null); }
         };
+        img.onerror = function () { finish(null); };
         var fr = new FileReader();
         fr.onload = function () { img.src = fr.result; };
-        fr.readAsDataURL(f);
+        fr.onerror = function () { finish(null); };
+        try { fr.readAsDataURL(f); } catch (e) { finish(null); }
       });
-    });
-    Promise.all(readers).then(function (photos) {
-      return fetch(endpoint, {
-        method: "POST", mode: "cors",
-        headers: { "Content-Type": "text/plain" },
-        body: JSON.stringify({ type: "photo-upload", workOrderId: woId, vendorId: me.uid, photos: photos })
-      }).then(function (r) { return r.json(); });
-    }).then(function (out) {
-      if (!out.ok) throw new Error(out.error || "upload failed");
-      (sessionPhotosByWo[woId] = sessionPhotosByWo[woId] || []).push.apply(sessionPhotosByWo[woId], out.urls);
-      return db.collection("work_orders").doc(woId).update({
-        photos: firebase.firestore.FieldValue.arrayUnion.apply(null, out.urls)
-      });
-    }).then(function () {
+    }
+    var readers = Array.prototype.map.call(files, readOne);
+    Promise.all(readers).then(function (payloads) {
+      var good = [];
+      var failed = 0;
+      payloads.forEach(function (p) { if (p) good.push(p); else failed++; });
+      var uploaded = 0;
+      var chain = Promise.resolve();
+      for (var i = 0; i < good.length; i += 3) {
+        (function (chunk) {
+          chain = chain.then(function () {
+            return fetch(endpoint, {
+              method: "POST", mode: "cors",
+              headers: { "Content-Type": "text/plain" },
+              body: JSON.stringify({ type: "photo-upload", workOrderId: woId, vendorId: me.uid, photos: chunk })
+            }).then(function (r) { return r.json(); }).then(function (out) {
+              if (!out.ok) throw new Error(out.error || "upload failed");
+              var urls = Array.isArray(out.urls) ? out.urls : [];
+              uploaded += urls.length;
+              failed += chunk.length - urls.length;
+              if (urls.length) {
+                (sessionPhotosByWo[woId] = sessionPhotosByWo[woId] || []).push.apply(sessionPhotosByWo[woId], urls);
+                return db.collection("work_orders").doc(woId).update({
+                  photos: firebase.firestore.FieldValue.arrayUnion.apply(null, urls)
+                });
+              }
+            }).catch(function () { failed += chunk.length; });
+          });
+        })(good.slice(i, i + 3));
+      }
+      return chain.then(function () { return { uploaded: uploaded, failed: failed }; });
+    }).then(function (res) {
       // Arrival fallback: a photo uploaded while en route checks this
       // phone's location once. A fix inside the property radius
       // confirms arrival even if the live watch missed it (the photo
@@ -2965,6 +3001,9 @@
             trackCheckArrival(w, pos.coords.latitude, pos.coords.longitude, true);
           }, function () {}, { enableHighAccuracy: true, maximumAge: 30000, timeout: 15000 });
         } catch (e) {}
+      }
+      if (res.failed > 0) {
+        alert(t("up_partial").replace("{ok}", res.uploaded).replace("{total}", totalFiles));
       }
     }).then(loadAll).catch(function (err) { alert(t("upload_failed") + ": " + err.message); });
   }
