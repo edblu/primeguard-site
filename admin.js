@@ -58,7 +58,7 @@
     var EMOJI = {
       home: "\u{1F3E0}", hotleads: "\u{1F525}", work: "\u{1F4BC}", recurring: "\u{1F501}",
       quotes: "\u{1F4DD}", vendors: "\u{1F477}", vprogress: "\u{1F4CA}", followups: "\u2705",
-      customers: "\u{1F465}", contracts: "\u{1F4C4}", calendar: "\u{1F4C5}",
+      customers: "\u{1F465}", conversations: "\u{1F4AC}", contracts: "\u{1F4C4}", calendar: "\u{1F4C5}",
       team: "\u{1F91D}", activity: "\u{1F440}", referrals: "\u{1F381}",
       traffic: "\u{1F4C8}"
     };
@@ -369,7 +369,7 @@
     pgApplyListSearch(key);
   });
 
-  function loadAll() { loadStats(); loadWorkOrders(); loadRecurringPlans(); loadHotLeads(); loadQuotes(); loadContracts(); loadVendors(); loadArchivedVendors(); loadTeam(); loadVendorOptions(); loadReferrals(); loadActivity(); loadFollowUps(); loadCustomers(); loadVendorProgress(); }
+  function loadAll() { loadStats(); loadWorkOrders(); loadRecurringPlans(); loadHotLeads(); loadQuotes(); loadContracts(); loadVendors(); loadArchivedVendors(); loadTeam(); loadVendorOptions(); loadReferrals(); loadActivity(); loadFollowUps(); loadCustomers(); loadVendorProgress(); loadConversations(); }
 
   /* ---------- Staff activity tracking (visible to the owner only) ---------- */
   var mySessionId = null, heartbeatTimer = null, trackingOn = false;
@@ -11519,4 +11519,224 @@
   }
   if ($("atab-calendar") && !$("atab-calendar").classList.contains("hidden")) start();
   render(); // paint the empty grid immediately
+
+  /* ---------- Conversations tab (v141, Dec 13 2026) ----------
+     Phase 1 of the unified inbox Edwin approved (spec:
+     CONVERSATIONS-TAB-SPEC.md). Messenger threads are mirrored into
+     the `conversations` collection by
+     primeguard-conversations/sync-conversations.mjs. Cards are
+     COLLAPSIBLE (Edwin's standing rule): every card starts collapsed.
+     Default sort: waiting threads first, longest waiting on top.
+     Replies typed here are only QUEUED into `conversation_outbox`;
+     Alfred sends and verifies them through Messenger separately.
+     Nothing is sent to a customer or vendor from this tab. */
+  var cvRows = []; // cached { id, d } rows from the last loadConversations()
+  var cvSort = "waiting";
+  var cvSearch = "";
+  var cvOpen = {}; // conversation doc id -> true when expanded
+  var cvDrafts = {}; // conversation doc id -> unsent reply text (kept across re-renders)
+  var cvQueued = {}; // conversation doc id -> replies queued this session
+
+  function cvMs(v) {
+    if (!v) return 0;
+    if (typeof v === "string") { var t = Date.parse(v); return isNaN(t) ? 0 : t; }
+    return tsMs(v) || 0;
+  }
+  function cvWaitText(d) {
+    var since = cvMs(d.waitingSince) || cvMs(d.lastActivityAt);
+    if (!since) return "Waiting";
+    var mins = Math.max(0, Math.floor((Date.now() - since) / 60000));
+    if (mins < 60) return "waiting " + mins + "m";
+    var hrs = Math.floor(mins / 60);
+    if (hrs < 48) return "waiting " + hrs + "h " + (mins % 60) + "m";
+    return "waiting " + Math.floor(hrs / 24) + "d " + (hrs % 24) + "h";
+  }
+  function cvSortedRows() {
+    var rows = cvRows.slice();
+    var q = cvSearch.trim().toLowerCase();
+    if (q) rows = rows.filter(function (r) {
+      var d = r.d || {};
+      var hay = [d.personName, d.listingTitle, d.lastMessagePreview, d.channel, d.personType].join(" ").toLowerCase();
+      if (hay.indexOf(q) !== -1) return true;
+      var msgs = d.messages || [];
+      for (var i = 0; i < msgs.length; i++) { if (String(msgs[i].body || "").toLowerCase().indexOf(q) !== -1) return true; }
+      return false;
+    });
+    function act(r) { return cvMs(r.d.lastActivityAt); }
+    function waitKey(r) { return cvMs(r.d.waitingSince) || act(r); }
+    function openRank(r) { return r.d.status === "handled" ? 1 : 0; }
+    rows.sort(function (a, b) {
+      if (openRank(a) !== openRank(b)) return openRank(a) - openRank(b);
+      if (cvSort === "newest") return act(b) - act(a);
+      if (cvSort === "channel") {
+        var c = String(a.d.channel || "").localeCompare(String(b.d.channel || ""));
+        return c !== 0 ? c : act(b) - act(a);
+      }
+      if (cvSort === "type") {
+        var order = { vendor: 0, customer: 1, lead: 2 };
+        var ta = order[a.d.personType] != null ? order[a.d.personType] : 3;
+        var tb = order[b.d.personType] != null ? order[b.d.personType] : 3;
+        return ta !== tb ? ta - tb : act(b) - act(a);
+      }
+      // Default "waiting": waiting first, longest waiting on top, then newest.
+      var wa = a.d.waiting ? 0 : 1, wb = b.d.waiting ? 0 : 1;
+      if (wa !== wb) return wa - wb;
+      if (a.d.waiting && b.d.waiting) return waitKey(a) - waitKey(b);
+      return act(b) - act(a);
+    });
+    return rows;
+  }
+  // Person panel: only rendered when a dashboard record with the same
+  // name actually exists (customer book first, then hot leads), and
+  // only with the fields that record really carries. Nothing invented.
+  function cvMatchRecord(d) {
+    var nm = String(d.personName || "").trim().toLowerCase();
+    if (!nm) return null;
+    var i;
+    for (i = 0; i < custRows.length; i++) {
+      if (String((custRows[i].d || {}).name || "").trim().toLowerCase() === nm) return { kind: "Customer record", d: custRows[i].d };
+    }
+    for (i = 0; i < hlLeads.length; i++) {
+      if (String((hlLeads[i].d || {}).name || "").trim().toLowerCase() === nm) return { kind: "Hot Lead record", d: hlLeads[i].d };
+    }
+    return null;
+  }
+  function cvPanelHtml(d) {
+    var rec = cvMatchRecord(d);
+    if (!rec) return "";
+    var r = rec.d || {};
+    var rows = [];
+    if (r.address) rows.push("<p><strong>Address:</strong> " + esc(r.address) + "</p>");
+    var tier = r.tier || r.yardTier || r.sizeTier || "";
+    if (tier) rows.push("<p><strong>Tier:</strong> " + esc(tier) + "</p>");
+    var st = r.quoteStatus || r.stage || r.status || "";
+    if (st) rows.push("<p><strong>Status:</strong> " + esc(st) + "</p>");
+    if (!rows.length) rows.push('<p style="color:var(--faint)">Record found; no address, tier or quote details on file.</p>');
+    return '<div class="cv-panel"><h4>' + esc(rec.kind) + "</h4>" + rows.join("") + "</div>";
+  }
+  function cvCardHtml(r) {
+    var d = r.d || {}, id = r.id;
+    var open = Boolean(cvOpen[id]);
+    var badges = '<span class="cv-chip">' + esc(d.channel || "") + "</span>";
+    if (d.personType) badges += '<span class="cv-chip">' + esc(d.personType) + "</span>";
+    if (d.reportOnly) badges += '<span class="cv-chip cv-chip-guard">Report only</span>';
+    if (d.noPrices) badges += '<span class="cv-chip cv-chip-guard">No prices</span>';
+    if (d.status === "handled") badges += '<span class="cv-chip cv-chip-done">Handled</span>';
+    else if (d.waiting) badges += '<span class="cv-chip cv-chip-wait">' + esc(cvWaitText(d)) + "</span>";
+    var when = cvMs(d.lastActivityAt) ? new Date(cvMs(d.lastActivityAt)).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "";
+    var html = '<div class="acard cv-card">' +
+      '<button type="button" class="cv-head" data-cvtoggle="' + esc(id) + '">' +
+      '<span class="cv-name">' + esc(d.personName || "Unknown") + "</span>" + badges +
+      '<span class="cv-when">' + esc(when) + '</span><span class="cv-chev">' + (open ? "&#9662;" : "&#9656;") + "</span></button>" +
+      '<p class="cv-preview">' + esc(d.lastMessagePreview || "") + "</p>";
+    if (open) {
+      html += '<div class="cv-body">' + cvPanelHtml(d) + '<div class="cv-msgs">';
+      var msgs = d.messages || [];
+      if (!msgs.length) html += '<p style="color:var(--faint)">No messages stored for this thread yet.</p>';
+      msgs.forEach(function (m) {
+        var t = m.sentAt ? new Date(cvMs(m.sentAt)).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "";
+        html += '<div class="cv-msg ' + (m.direction === "out" ? "out" : "in") + '"><span class="cv-meta">' +
+          esc(m.senderName || "") + (t ? " · " + esc(t) : "") + "</span>" + esc(m.body || "") + "</div>";
+      });
+      html += "</div>";
+      if (d.reportOnly) html += '<p class="cv-note">Report only: Edwin negotiates with this person himself. Replies are not queued from here.</p>';
+      if (d.noPrices) html += '<p class="cv-note">Guardrail: never include price or quote numbers in a reply to this person.</p>';
+      html += '<textarea class="cv-reply" id="cv-reply-' + esc(id) + '" placeholder="Type a reply. It is queued for Alfred to send and verify, not sent from here.">' + esc(cvDrafts[id] || "") + "</textarea>" +
+        '<div class="cv-actions">' +
+        '<button type="button" class="btn btn-gold btn-sm" data-cvqueue="' + esc(id) + '">Queue reply</button>' +
+        (d.status === "handled"
+          ? '<button type="button" class="btn btn-ghost btn-sm" data-cvreopen="' + esc(id) + '">Reopen</button>'
+          : '<button type="button" class="btn btn-ghost btn-sm" data-cvhandled="' + esc(id) + '">Mark handled</button>') +
+        (cvQueued[id] ? '<span class="cv-note">' + cvQueued[id] + " repl" + (cvQueued[id] === 1 ? "y" : "ies") + " queued this session</span>" : "") +
+        "</div></div>";
+    }
+    return html + "</div>";
+  }
+  function renderConversations() {
+    var box = $("ad-cv-list");
+    if (!box) return;
+    // Keep unsent reply drafts across re-renders (live snapshots can
+    // land while someone is typing).
+    box.querySelectorAll("textarea.cv-reply").forEach(function (ta) {
+      var cid = ta.id.replace(/^cv-reply-/, "");
+      cvDrafts[cid] = ta.value;
+    });
+    var rows = cvSortedRows();
+    var cnt = $("cv-count");
+    if (cnt) {
+      var w = cvRows.filter(function (r) { return r.d.waiting && r.d.status !== "handled"; }).length;
+      cnt.textContent = rows.length + " shown · " + w + " waiting";
+    }
+    if (!rows.length) {
+      box.innerHTML = '<div class="acard"><p style="color:var(--faint);margin:0">No conversations match. Threads appear here after the Messenger sync runs.</p></div>';
+      return;
+    }
+    box.innerHTML = rows.map(cvCardHtml).join("");
+  }
+  function updateConversationBadge() {
+    var n = cvRows.filter(function (r) { return r.d.waiting && r.d.status !== "handled"; }).length;
+    var b = $("pg-nav-b-conversations");
+    if (b) { b.textContent = n; b.style.display = n ? "" : "none"; }
+  }
+  function loadConversations() {
+    var box = $("ad-cv-list");
+    if (!box) return;
+    liveOn("conversations", db.collection("conversations").orderBy("lastActivityAt", "desc").limit(200), function (qs) {
+      cvRows = [];
+      qs.forEach(function (d) { cvRows.push({ id: d.id, d: d.data() }); });
+      renderConversations();
+      updateConversationBadge();
+    }, function () {
+      box.innerHTML = '<p style="color:var(--faint)">Conversations could not load yet. The database rules update may still need to be published.</p>';
+    });
+  }
+  function cvQueueReply(id) {
+    var ta = $("cv-reply-" + id);
+    var body = ta ? ta.value.trim() : "";
+    if (!body) { alert("Type the reply first."); return; }
+    var row = null;
+    cvRows.forEach(function (r) { if (r.id === id) row = r; });
+    var d = row ? (row.d || {}) : {};
+    if (d.reportOnly) { alert("Report only thread: Edwin handles this person himself, so replies are not queued."); return; }
+    db.collection("conversation_outbox").add({
+      threadId: d.threadId || id,
+      channel: d.channel || "messenger",
+      personName: d.personName || "",
+      body: body,
+      createdBy: me ? (me.email || "") : "",
+      createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+      status: "queued"
+    }).then(function () {
+      cvQueued[id] = (cvQueued[id] || 0) + 1;
+      cvDrafts[id] = "";
+      renderConversations();
+    }).catch(function (e) { alert("Could not queue the reply: " + (e.message || e)); });
+  }
+  function cvSetStatus(id, status) {
+    var fields = { status: status, updatedAt: firebase.firestore.FieldValue.serverTimestamp() };
+    if (status === "handled") {
+      fields.handledAt = firebase.firestore.FieldValue.serverTimestamp();
+      fields.handledBy = me ? (me.email || "") : "";
+    }
+    db.collection("conversations").doc(id).update(fields).catch(function (e) { alert("Could not update the conversation: " + (e.message || e)); });
+  }
+  (function cvWire() {
+    var list = $("ad-cv-list");
+    if (list) list.addEventListener("click", function (e) {
+      var t = e.target;
+      if (!t || !t.closest) return;
+      var tog = t.closest("[data-cvtoggle]");
+      if (tog) { var tid = tog.getAttribute("data-cvtoggle"); cvOpen[tid] = !cvOpen[tid]; renderConversations(); return; }
+      var qb = t.closest("[data-cvqueue]");
+      if (qb) { cvQueueReply(qb.getAttribute("data-cvqueue")); return; }
+      var hb = t.closest("[data-cvhandled]");
+      if (hb) { cvSetStatus(hb.getAttribute("data-cvhandled"), "handled"); return; }
+      var rb = t.closest("[data-cvreopen]");
+      if (rb) { cvSetStatus(rb.getAttribute("data-cvreopen"), "open"); return; }
+    });
+    var sortSel = $("cv-sort");
+    if (sortSel) sortSel.addEventListener("change", function () { cvSort = sortSel.value; renderConversations(); });
+    var searchInp = $("cv-search");
+    if (searchInp) searchInp.addEventListener("input", function () { cvSearch = searchInp.value; renderConversations(); });
+  })();
 })();

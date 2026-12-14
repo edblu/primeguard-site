@@ -678,6 +678,7 @@
   <button class="pg-nav-item" type="button" data-atab="vprogress">Vendor Progress</button>
   <button class="pg-nav-item" type="button" data-atab="followups">Tasks <span class="cnt-b" id="pg-nav-b-followups">0</span></button>
   <button class="pg-nav-item" type="button" data-atab="customers">CRM</button>
+  <button class="pg-nav-item" type="button" data-atab="conversations">Conversations <span class="cnt-b" id="pg-nav-b-conversations" style="display:none;background:#c0392b;color:#fff">0</span></button>
   <button class="pg-nav-item" type="button" data-atab="contracts">Contracts <span class="cnt-b" id="pg-nav-b-contracts" style="display:none">0</span></button>
   <button class="pg-nav-item" type="button" data-atab="calendar">Calendar</button>
   <button class="pg-nav-item" type="button" data-atab="team">Acquisition managers</button>
@@ -1331,6 +1332,60 @@
     </div>
   </aside>
 
+  <!-- Conversations tab (v141, Dec 13 2026): Messenger threads mirrored
+       into the Firestore conversations collection by
+       primeguard-conversations/sync-conversations.mjs. Cards are
+       collapsible (Edwin's rule). Replies typed here are only QUEUED to
+       conversation_outbox; Alfred sends and verifies them separately,
+       nothing goes out to Messenger from this tab. Styles ride here so
+       the build touches only admin.html + admin.js. -->
+  <style>
+  .cv-card{margin-bottom:12px;padding:0;overflow:hidden}
+  .cv-head{display:flex;align-items:center;gap:8px;width:100%;text-align:left;background:none;border:0;cursor:pointer;padding:14px 16px 6px;font:inherit;color:inherit;flex-wrap:wrap}
+  .cv-name{font-weight:700;font-size:16px}
+  .cv-chip{font-size:11px;font-weight:600;padding:2px 8px;border-radius:999px;background:#efe9d8;color:#6b6455;text-transform:capitalize}
+  .cv-chip-wait{background:#c0392b;color:#fff}
+  .cv-chip-guard{background:#7d3c98;color:#fff}
+  .cv-chip-done{background:#2e7d32;color:#fff}
+  .cv-when{margin-left:auto;font-size:12px;color:var(--faint);white-space:nowrap}
+  .cv-chev{font-size:12px;color:var(--faint)}
+  .cv-preview{margin:0;padding:0 16px 14px;color:#4c473c;font-size:14px}
+  .cv-body{border-top:1px solid #e7e1cf;padding:14px 16px}
+  .cv-panel{background:#faf7ec;border:1px solid #e7e1cf;border-radius:10px;padding:10px 12px;margin-bottom:12px;font-size:13px}
+  .cv-panel h4{margin:0 0 6px;font-size:13px}
+  .cv-panel p{margin:2px 0}
+  .cv-msgs{max-height:380px;overflow:auto;display:flex;flex-direction:column;gap:8px;margin-bottom:12px}
+  .cv-msg{max-width:85%;padding:8px 11px;border-radius:12px;font-size:14px;white-space:pre-wrap;word-break:break-word}
+  .cv-msg.in{align-self:flex-start;background:#f1eddd}
+  .cv-msg.out{align-self:flex-end;background:#e8f0e4}
+  .cv-msg .cv-meta{display:block;font-size:11px;color:var(--faint);margin-bottom:3px}
+  .cv-reply{width:100%;box-sizing:border-box;min-height:64px;padding:9px;border:1px solid #d8d2bd;border-radius:10px;font:inherit;font-size:14px}
+  .cv-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center}
+  .cv-note{font-size:12px;color:var(--faint)}
+  .cv-controls{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+  .cv-controls select,.cv-controls input[type="search"]{padding:7px 9px;border:1px solid #d8d2bd;border-radius:8px;font:inherit;font-size:13px;background:#fff}
+  </style>
+  <div id="atab-conversations" class="hidden">
+  <div class="pg-pagehead" id="pghead-conversations"></div>
+  <section class="asec">
+    <h2>Conversations</h2>
+    <p style="color:var(--faint);margin-top:0">Messenger threads in one place. Waiting threads sit on top, longest waiting first. Replies saved here are queued for Alfred to send and verify; nothing goes out from this tab directly.</p>
+    <div class="cv-controls">
+      <label style="font-size:13px;color:var(--faint)">Sort
+        <select id="cv-sort">
+          <option value="waiting">Waiting first, longest waiting on top</option>
+          <option value="newest">Newest activity</option>
+          <option value="channel">Channel</option>
+          <option value="type">Person type</option>
+        </select>
+      </label>
+      <input type="search" id="cv-search" placeholder="Search name, listing, message…" autocomplete="off" aria-label="Search conversations">
+      <span class="cv-note" id="cv-count"></span>
+    </div>
+    <div id="ad-cv-list"><p style="color:var(--faint)">Loading…</p></div>
+  </section>
+  </div>
+
   <div id="atab-calendar" class="hidden">
   <div class="pg-pagehead" id="pghead-calendar"></div>
   <section class="asec" style="padding-bottom:60px">
@@ -1592,7 +1647,7 @@
 <script src="admin.js?v=140"></script>
 <script>
 (function () {
-  var tabs = ["home", "work", "recurring", "hotleads", "quotes", "contracts", "referrals", "vendors", "vprogress", "followups", "customers", "calendar", "team", "activity", "traffic"];
+  var tabs = ["home", "work", "recurring", "hotleads", "quotes", "contracts", "referrals", "vendors", "vprogress", "followups", "customers", "conversations", "calendar", "team", "activity", "traffic"];
   function showTab(name) {
     tabs.forEach(function (t) {
       var el = document.getElementById("atab-" + t);
