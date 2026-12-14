@@ -76,6 +76,19 @@
 .cm-checks li::before{content:"\2713  ";color:#9a7b2d;font-weight:800}
 @media (max-width:760px){.cm-proof{grid-template-columns:1fr}}
 
+
+.ls-hero{position:relative;padding:110px 0 90px;background:#102a43 url('images/real-work/mike-reset-after.jpg') center/cover no-repeat;color:#fff;overflow:hidden}
+.ls-hero::before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(10,24,40,.88) 0%,rgba(10,24,40,.62) 55%,rgba(10,24,40,.25) 100%)}
+.ls-hero .wrap{position:relative;z-index:1}
+.ls-hero h1{font-size:clamp(2.2rem,5.5vw,3.4rem);line-height:1.06;margin:12px 0 16px;color:#fff;max-width:16ch}
+.ls-hero .lead{font-size:1.1rem;line-height:1.65;max-width:58ch;color:#e8eef5}
+.ls-hero .section-kicker{color:#e7c65a}
+.ls-card-img{width:100%;height:190px;object-fit:cover;display:block;border-radius:14px;margin-bottom:16px}
+.ls-ba{display:grid;grid-template-columns:1fr 1fr;gap:6px;border-radius:14px;overflow:hidden;margin-bottom:14px}
+.ls-ba figure{position:relative;margin:0}
+.ls-ba img{width:100%;height:190px;object-fit:cover;display:block}
+.ls-ba figcaption{position:absolute;left:10px;bottom:10px;background:rgba(10,24,40,.78);color:#fff;font-size:.72rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;padding:5px 10px;border-radius:999px}
+@media (max-width:640px){.ls-ba img{height:140px}.ls-hero{padding:80px 0 64px}}
 </style>
 <script type="application/ld+json">
 {
@@ -137,14 +150,14 @@
 </header>
 
 <main id="top">
-<section class="section cm-hero">
+<section class="ls-hero">
   <div class="wrap">
     <p class="section-kicker">Landscaping · Design and build</p>
     <h1>We design it. We build it. We maintain it.</h1>
     <p class="lead">Landscaping is the big transformation, not a trim. PrimeGuard designs the yard, builds it with our own crews, and keeps it looking right on a regular plan. Every project is different, so there is no price list here. Reach out, tell us what you have in mind, and we will walk the property with you and put an exact written quote together before any work begins.</p>
     <div class="cm-cta">
       <a class="btn btn-gold btn-lg" href="#talk">Tell us about your project</a>
-      <a class="btn btn-outline btn-lg" href="tel:+13059301922">Call (305) 930-1922</a>
+      <a class="btn btn-outline btn-lg" href="tel:+13059301922" style="color:#fff;border-color:#fff">Call (305) 930-1922</a>
     </div>
   </div>
 </section>
@@ -155,21 +168,25 @@
     <h2>Four ways we transform a yard</h2>
     <div class="cm-grid">
       <article class="cm-card">
+        <img class="ls-card-img" src="images/real-work/melanie-cleanup-after.jpg" alt="Finished backyard patio and beds after a PrimeGuard landscaping project in Kendall" loading="lazy">
         <span class="cm-tag">Rock beds</span>
         <h3>Rock Bed Makeovers</h3>
         <p>Tired mulch beds become clean rock beds with gravel or lava rock and crisp edges. Low maintenance, sharp lines, and a front yard that stays finished between visits.</p>
       </article>
       <article class="cm-card">
+        <img class="ls-card-img" src="images/real-work/zisi-garden-beds.jpg" alt="New wooden raised garden beds built and planted by PrimeGuard in North Miami Beach" loading="lazy">
         <span class="cm-tag">Planting</span>
         <h3>Gardens and Planters</h3>
         <p>New planted beds, tropical plants, and planters that frame your entry. Designed for South Florida sun and rain, and planted to fill in fast and look established from day one.</p>
       </article>
       <article class="cm-card">
+        <img class="ls-card-img" src="images/real-work/zach-weeds-after.jpg" alt="Finished paver patio with clean edges after a PrimeGuard project in Cooper City" loading="lazy">
         <span class="cm-tag">Hardscaping</span>
         <h3>Pavers</h3>
         <p>Walkways, patios, and driveway borders that change how the whole property feels. Clean lines, a solid base, and a finish that holds up to South Florida weather.</p>
       </article>
       <article class="cm-card">
+        <img class="ls-card-img" src="images/real-work/jasmine-lawn-after.jpg" alt="Lush finished lawn after a PrimeGuard project in Richmond Heights" loading="lazy">
         <span class="cm-tag">Stone work</span>
         <h3>Stone and Gravel Arrangement</h3>
         <p>Just finished a paver install, or have an area that needs structure? We arrange stone and gravel so the whole space reads as one finished design, not an afterthought.</p>
@@ -209,16 +226,25 @@
     <p class="lead" style="max-width:62ch">Every photo below is from an actual PrimeGuard job here in South Florida, taken by our crews before and after the work.</p>
     <div class="cm-photos">
       <article class="cm-photo">
-        <img src="images/real-work/zach-weeds-after.jpg" alt="Finished paver patio with clean edges after a PrimeGuard project in Cooper City" loading="lazy">
-        <div><h3>Paver patio finish · Cooper City</h3><p>Weeds cleared from every joint and the patio blown clean, edges sharp again.</p></div>
+        <div style="padding:16px 20px 0"><div class="ls-ba">
+          <figure><img src="images/real-work/mike-reset-before.jpg" alt="Overgrown front yard before a PrimeGuard reset in Miami Gardens" loading="lazy"><figcaption>Before</figcaption></figure>
+          <figure><img src="images/real-work/mike-reset-after.jpg" alt="The same front yard freshly cut after a PrimeGuard reset in Miami Gardens" loading="lazy"><figcaption>After</figcaption></figure>
+        </div></div>
+        <div><h3>Reset cut and cleanup · Miami Gardens</h3><p>An overgrown front yard brought back to a clean, finished standard.</p></div>
       </article>
       <article class="cm-photo">
-        <img src="images/real-work/zisi-garden-beds.jpg" alt="New wooden raised garden beds built and planted by PrimeGuard at a school garden in North Miami Beach" loading="lazy">
-        <div><h3>School garden raised beds · North Miami Beach</h3><p>Raised beds designed, built, and planted by our crew.</p></div>
+        <div style="padding:16px 20px 0"><div class="ls-ba">
+          <figure><img src="images/real-work/melanie-cleanup-before.jpg" alt="Tiled backyard patio overgrown with weeds before a PrimeGuard cleanup in Kendall" loading="lazy"><figcaption>Before</figcaption></figure>
+          <figure><img src="images/real-work/melanie-cleanup-after.jpg" alt="The same tiled patio cleared and blown clean after a PrimeGuard cleanup in Kendall" loading="lazy"><figcaption>After</figcaption></figure>
+        </div></div>
+        <div><h3>Backyard cleanup and haul-away · Kendall</h3><p>A tiled patio buried in weeds, cleared and finished ready to use again.</p></div>
       </article>
       <article class="cm-photo">
-        <img src="images/real-work/melanie-cleanup-after.jpg" alt="Tiled backyard patio cleared and finished after a PrimeGuard project in Kendall" loading="lazy">
-        <div><h3>Backyard patio reset · Kendall</h3><p>An overgrown tiled patio cleared and finished, ready to use again.</p></div>
+        <div style="padding:16px 20px 0"><div class="ls-ba">
+          <figure><img src="images/real-work/zach-weeds-before.jpg" alt="Paver patio with weeds growing through the joints before a PrimeGuard cleanup in Cooper City" loading="lazy"><figcaption>Before</figcaption></figure>
+          <figure><img src="images/real-work/zach-weeds-after.jpg" alt="The same paver patio with the weeds cleared after a PrimeGuard cleanup in Cooper City" loading="lazy"><figcaption>After</figcaption></figure>
+        </div></div>
+        <div><h3>Weed cleanup and trimming · Cooper City</h3><p>Weeds out of every paver joint and the patio blown clean, edges sharp again.</p></div>
       </article>
     </div>
   </div>
