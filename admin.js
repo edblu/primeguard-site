@@ -11681,13 +11681,17 @@
   function loadConversations() {
     var box = $("ad-cv-list");
     if (!box) return;
-    liveOn("conversations", db.collection("conversations").orderBy("lastActivityAt", "desc").limit(200), function (qs) {
+    // v142 (Dec 14 2026): plain one-time read on every load and every
+    // tab open. Edwin: the tab does not need to be live, it needs to be
+    // dependable for Natasha to review threads later. The background
+    // sync keeps the collection fresh; this just reads it, simply.
+    db.collection("conversations").orderBy("lastActivityAt", "desc").limit(200).get().then(function (qs) {
       cvRows = [];
       qs.forEach(function (d) { cvRows.push({ id: d.id, d: d.data() }); });
       renderConversations();
       updateConversationBadge();
-    }, function () {
-      box.innerHTML = '<p style="color:var(--faint)">Conversations could not load yet. The database rules update may still need to be published.</p>';
+    }).catch(function (e) {
+      box.innerHTML = '<p style="color:var(--faint)">Conversations could not load: ' + esc(e && e.message ? e.message : e) + '</p>';
     });
   }
   function cvQueueReply(id) {
@@ -11738,5 +11742,9 @@
     if (sortSel) sortSel.addEventListener("change", function () { cvSort = sortSel.value; renderConversations(); });
     var searchInp = $("cv-search");
     if (searchInp) searchInp.addEventListener("input", function () { cvSearch = searchInp.value; renderConversations(); });
+    // v142: every open of the Conversations tab re-reads the collection.
+    document.querySelectorAll('[data-atab="conversations"]').forEach(function (b) {
+      b.addEventListener("click", function () { loadConversations(); });
+    });
   })();
 })();
