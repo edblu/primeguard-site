@@ -431,7 +431,7 @@
       if (!bd) return;
       var bdRows = '<div class="qs-line"><span>' + L("subtotal") + '</span><span>' + (regTotal > subtotal ? '<span class="qs-was">' + esc(money(regTotal)) + "</span>" : "") + esc(money(subtotal)) + "</span></div>";
       if (discPct > 0) bdRows += '<div class="qs-line"><span>' + L("discount") + " (" + discPct + "%" + (q.commitmentMonths ? L("commitment_mid") + q.commitmentMonths + L("commitment_end") : "") + ')</span><span class="qs-disc-val">- ' + esc(money(discAmt)) + "</span></div>";
-      if (taxRate > 0) bdRows += '<div class="qs-line"><span>' + L("tax") + " (" + taxRate + "%" + (q.taxCounty && q.taxCounty !== "Custom" ? ", " + esc(q.taxCounty) : "") + ')</span><span>' + esc(money(taxAmt)) + "</span></div>";
+      if (taxRate > 0) bdRows += '<div class="qs-line"><span>' + L("tax") + '</span><span>' + esc(money(taxAmt)) + "</span></div>";
       bd.innerHTML = bdRows;
       bd.style.display = "";
     }
