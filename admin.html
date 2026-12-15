@@ -658,6 +658,13 @@
 <link rel="stylesheet" href="admin-modern.css?v=14">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8217167106635839" crossorigin="anonymous"></script>
+<style>
+  /* v144 ticket UI (Dec 15, 2026) */
+  .hlq-ticket { flex:0 0 auto; font-size:.72rem; font-weight:800; letter-spacing:.04em; color:var(--gold-bright,#f5d67b); background:rgba(212,168,67,.16); border:1px solid rgba(212,168,67,.45); border-radius:999px; padding:2px 9px; margin-left:8px; }
+  .ta-row { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:10px 0; border-top:1px solid rgba(255,255,255,.08); }
+  .ta-sub { color:var(--faint); font-size:.85rem; }
+  .ta-side { white-space:nowrap; }
+</style>
 </head>
 <body>
 <button id="pgNavToggle" type="button" aria-label="Open menu">&#9776;</button>
@@ -819,6 +826,7 @@
 
 <div id="atab-work" class="hidden">
   <div class="pg-pagehead" id="pghead-work"></div>
+  <div id="ticketApprovals" style="display:none"></div>
   <section class="asec">
     <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px">
       <h2 id="wo-form-title" style="margin:0">Create work order</h2>
@@ -1644,7 +1652,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="config.js"></script>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="admin-v143.js"></script>
+<script src="admin-v144.js"></script>
 <script>
 (function () {
   var tabs = ["home", "work", "recurring", "hotleads", "quotes", "contracts", "referrals", "vendors", "vprogress", "followups", "customers", "conversations", "calendar", "team", "activity", "traffic"];
