@@ -18,7 +18,7 @@ window.SITE_CONFIG = {
   // --- Phase 2 integrations (fill these in; site degrades gracefully if empty) ---
   leadEndpoint: "https://script.google.com/macros/s/AKfycbwoa49MG6y8_QIcyNKysYkWpIPmoWXc_R_9EslcKtcg0DulQDAuZNqNcg3k3VdBsb-D/exec",      // POST target for quote-form leads (JSON). Empty = mailto fallback.
   bookingUrl: "https://cal.com/primeguard/free-estimate",       // online booking page embedded in the "Book now" modal. "#" = "coming soon".
-  reviewGoogle: "#",     // Google review page URL. Button hidden while empty/"#"
+  reviewGoogle: "https://g.page/r/CSjta-yQI7syEAI/review",     // Google review page URL. Button hidden while empty/"#"
   reviewFacebook: "#",   // Facebook review page URL. Button hidden while empty/"#"
   reviewThumbtack: "https://www.thumbtack.com/fl/miami/pressure-washing/primeguard-preservation-llc/service/591657911686586383",   // Thumbtack review page URL. Button hidden while empty/"#"
 
