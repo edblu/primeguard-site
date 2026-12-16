@@ -1,0 +1,1708 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Admin - PrimeGuard Preservation</title>
+<meta name="robots" content="noindex, nofollow">
+<link rel="stylesheet" href="styles.css?v=27">
+<link rel="icon" type="image/png" href="assets/logo.png">
+<style>
+  .awrap { max-width: 1080px; margin: 0 auto; padding: 0 22px; }
+  .atop { display:flex; align-items:center; gap:14px; padding:16px 0; border-bottom:1px solid rgba(255,255,255,.07); }
+  .abrand { font-weight:800; font-size:1.05rem; } .abrand span { color:var(--gold); }
+  .atag { font-size:.7rem; text-transform:uppercase; letter-spacing:.2em; color:var(--gold); border:1px solid var(--line); border-radius:999px; padding:5px 14px; }
+  .aright { margin-left:auto; display:flex; align-items:center; gap:14px; }
+  .aform label { display:block; font-size:.85rem; color:var(--muted); margin-bottom:15px; }
+  .aform input, .aform textarea, .aform select { margin-top:6px; width:100%; padding:12px 14px; border-radius:10px; border:1px solid rgba(255,255,255,.12); background:rgba(255,255,255,.04); color:var(--text); font-size:1rem; font-family:inherit; }
+  .aform .row2 { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+  .acard { border-radius:18px; padding:26px; background:linear-gradient(180deg,#141417,#0b0b0d); border:1px solid rgba(255,255,255,.07); box-shadow:0 18px 46px rgba(0,0,0,.55); position:relative; overflow:hidden; margin-bottom:18px; }
+  .acard::after { content:""; position:absolute; top:0; left:24px; right:24px; height:1px; background:linear-gradient(90deg,transparent,rgba(201,162,75,.5),transparent); }
+  .acard h3 { margin-bottom:4px; } .acard .sub { color:var(--muted); font-size:.88rem; margin-bottom:16px; }
+  .astats { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:14px; margin:24px 0 6px; }
+  .astat { border-radius:14px; padding:18px; background:rgba(255,255,255,.03); border:1px solid rgba(255,255,255,.07); }
+  .astat .l { font-size:.7rem; text-transform:uppercase; letter-spacing:.14em; color:var(--muted); }
+  .astat .v { font-size:1.7rem; font-weight:800; }
+  /* Customers numbers strip: values must fit a phone-width tile — fluid
+     size + anywhere wrapping, and the Top source name gets its own
+     smaller class with its count on a separate line (.vsub). */
+  .astat .v { font-size:clamp(1.35rem,6vw,1.9rem); line-height:1.05; overflow-wrap:anywhere; }
+  .astat .v.vsrc { font-size:1.25rem; word-break:break-word; overflow-wrap:anywhere; }
+  .astat .vsub { color:var(--faint); font-size:.8rem; margin-top:3px; }
+  /* Customers filter toolbar (compact row replacing the old chips) */
+  .cust-fbtn-cnt { display:inline-block; min-width:18px; padding:1px 5px; border-radius:999px; background:#c9a227; color:#1b1b1b; font-size:.7rem; font-weight:800; text-align:center; }
+  .cust-sort-sel { padding:7px 10px; border-radius:999px; border:1px solid rgba(255,255,255,.14); background:rgba(255,255,255,.04); color:var(--text); font-size:.8rem; font-weight:700; font-family:inherit; cursor:pointer; max-width:52vw; }
+  .pg-light .cust-sort-sel { background:#ffffff; border-color:#aeb0b5; color:#1b1b1b; }
+  /* v110: shared sort toolbar row (Hot Leads, Tasks, Quotes, Contracts,
+     Vendors, Vendor Progress, Referrals). The select itself reuses
+     .cust-sort-sel so every sort control looks the same on a phone. */
+  .pg-sort-row { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin:0 0 12px; }
+  .pg-sort-row label { font-size:.8rem; color:var(--muted); font-weight:700; }
+  .hl-filters .pg-sort-row { margin:2px 0 0; }
+  .cust-res-count { color:var(--faint); font-size:.85rem; align-self:center; }
+  /* Customers filter slide-over: light Books-token panel. Z-stack: above
+     page content and the nav drawer (90), below modal overlays (200). */
+  #custFilterBackdrop { position:fixed; inset:0; background:rgba(0,0,0,.45); z-index:99; opacity:0; visibility:hidden; transition:opacity .28s ease, visibility 0s .28s; }
+  #custFilterBackdrop.open { opacity:1; visibility:visible; transition:opacity .28s ease; }
+  #custFilterPanel { position:fixed; right:0; top:0; height:100dvh; width:min(340px,92vw); z-index:100; background:#ffffff; color:#1b1b1b; border-left:1px solid #dfe1e2; box-shadow:-24px 0 60px rgba(0,0,0,.35); transform:translateX(105%); visibility:hidden; transition:transform .28s ease, visibility 0s .28s; display:flex; flex-direction:column; box-sizing:border-box; }
+  #custFilterPanel.open { transform:translateX(0); visibility:visible; transition:transform .28s ease; }
+  .cfp-head { display:flex; align-items:center; justify-content:space-between; padding:16px 18px 10px; }
+  .cfp-head h3 { margin:0; font-size:1.05rem; }
+  .cfp-x { width:36px; height:36px; border-radius:50%; border:1px solid #dfe1e2; background:#f6f5f1; color:#1b1b1b; font-size:1rem; cursor:pointer; font-family:inherit; line-height:1; }
+  .cfp-body { flex:1; overflow-y:auto; padding:0 18px 14px; }
+  .cfp-sec { padding:12px 0 4px; border-top:1px solid #eee9dc; }
+  .cfp-sec h4 { margin:0 0 6px; font-size:.72rem; text-transform:uppercase; letter-spacing:.14em; color:#8a6d2a; }
+  .cfp-row { display:flex; align-items:center; gap:10px; min-height:44px; padding:6px 2px; border-bottom:1px solid #f1eee4; cursor:pointer; font-size:.92rem; }
+  .cfp-row:last-child { border-bottom:none; }
+  .cfp-row input { width:18px; height:18px; accent-color:#c9a227; flex:none; margin:0; }
+  .cfp-lbl { flex:1; }
+  .cfp-cnt { color:#8a8f98; font-size:.82rem; }
+  .cfp-empty { color:#8a8f98; font-size:.88rem; margin:6px 0 10px; }
+  .cfp-foot { display:flex; gap:10px; justify-content:space-between; padding:14px 18px calc(14px + env(safe-area-inset-bottom)); border-top:1px solid #dfe1e2; background:#fbfaf6; }
+  .arow { display:flex; align-items:center; gap:14px; padding:14px 4px; border-bottom:1px solid rgba(255,255,255,.06); font-size:.92rem; }
+  .arow .grow { flex:1; } .arow small { color:var(--faint); display:block; font-size:.78rem; }
+  .pill { font-size:.7rem; letter-spacing:.08em; text-transform:uppercase; border-radius:999px; padding:4px 12px; font-weight:700; }
+  .p-open { background:rgba(201,162,75,.16); color:var(--gold-bright); }
+  .p-acc { background:rgba(120,180,255,.14); color:#a9c8ff; }
+  .p-rev { background:rgba(255,180,120,.14); color:#ffc89a; }
+  .p-done { background:rgba(140,220,150,.14); color:#a9e6b2; }
+  .p-pend { background:rgba(201,162,75,.16); color:var(--gold-bright); }
+  .p-teal { background:rgba(14,124,134,.22); color:#7fd4dc; }
+  .p-bad { background:rgba(255,120,120,.14); color:#ff9d9d; }
+  .mini[disabled] { opacity:.55; cursor:default; }
+  .mini { font-size:.8rem; padding:8px 16px; border-radius:999px; cursor:pointer; border:1px solid var(--line); background:transparent; color:var(--gold-bright); font-family:inherit; }
+  .mini:hover { border-color:var(--gold); }
+  .mini.danger { border-color:rgba(255,120,120,.4); color:#ff9d9d; }
+  .aerr { color:#ff9d9d; font-size:.9rem; margin:10px 0; }
+  .aok { color:var(--gold-bright); font-size:.9rem; margin:10px 0; }
+  .athumbs { display:flex; gap:8px; flex-wrap:wrap; margin:8px 0; }
+  .athumbs img { width:80px; height:58px; object-fit:cover; border-radius:8px; border:1px solid rgba(255,255,255,.1); }
+  .asec { padding:26px 0 4px; } .asec h2 { font-size:1.25rem; margin-bottom:14px; }
+  .atabs { display:flex; gap:10px; align-items:center; margin:26px 0 6px; flex-wrap:wrap; }
+  .atab { padding:12px 22px; border-radius:999px; border:1px solid rgba(255,255,255,.14); background:rgba(255,255,255,.04); color:var(--text); font-weight:700; font-size:.92rem; cursor:pointer; font-family:inherit; }
+  .atab.active { background:linear-gradient(135deg,#e8bd4e,#c9982f); color:#241a0c; border-color:transparent; box-shadow:0 8px 24px rgba(201,152,47,.35); }
+  .atab .cnt-b { display:inline-block; min-width:22px; text-align:center; font-size:.75rem; background:rgba(0,0,0,.35); color:#fff; border-radius:999px; padding:2px 6px; margin-left:8px; }
+  .atab.active .cnt-b { background:rgba(0,0,0,.25); }
+  .cal-frame { width:100%; height:72vh; border:1px solid rgba(255,255,255,.08); border-radius:14px; background:#141417; }
+  .outcome-grid { display:flex; flex-wrap:wrap; gap:8px; margin:10px 0 14px; }
+  .outcome-btn { padding:9px 14px; border-radius:999px; border:1px solid rgba(255,255,255,.16); background:rgba(255,255,255,.04); color:var(--text); font-weight:700; font-size:.82rem; cursor:pointer; font-family:inherit; }
+  .outcome-btn:hover { border-color:var(--gold); }
+  .outcome-btn.active { background:linear-gradient(135deg,#e8bd4e,#c9982f); color:#241a0c; border-color:transparent; }
+  .note-form label { display:block; font-size:.85rem; color:var(--muted); margin-bottom:12px; }
+  .note-form textarea, .note-form input[type="date"] { margin-top:6px; width:100%; padding:11px 13px; border-radius:10px; border:1px solid rgba(255,255,255,.12); background:rgba(255,255,255,.04); color:var(--text); font-size:.95rem; font-family:inherit; color-scheme:dark; }
+  .note-follow { font-size:.8rem; color:var(--gold-bright); margin-top:8px; font-weight:700; }
+  .note-follow.done { color:#a9e6b2; }
+
+  /* ---------- Apple-grade polish ---------- */
+  .atop { position:sticky; top:0; z-index:60; background:rgba(8,8,10,.72); backdrop-filter:blur(20px) saturate(1.6); -webkit-backdrop-filter:blur(20px) saturate(1.6); margin-left:-24px; margin-right:-24px; padding-left:24px; padding-right:24px; }
+  .acard { border-radius:20px; }
+  .astat { border-radius:18px; }
+  .atabs { background:rgba(255,255,255,.06); border-radius:980px; padding:4px; gap:2px; width:fit-content; max-width:100%; }
+  .atab { border-color:transparent; background:transparent; border-radius:980px; }
+  .atab.on { border-color:transparent; }
+  .aform input, .aform textarea, .aform select, .note-form textarea, .note-form input[type="date"] { border-radius:12px; }
+  .aform input:focus, .aform textarea:focus, .aform select:focus, .note-form textarea:focus, .sr-card select:focus, .sr-card textarea:focus { outline:none; border-color:var(--gold); box-shadow:0 0 0 4px rgba(201,162,75,.18); }
+  .modal { border-radius:24px; }
+  .modal-overlay { backdrop-filter:blur(3px); -webkit-backdrop-filter:blur(3px); }
+  .mini { border-radius:980px; padding:7px 14px; }
+  ::-webkit-scrollbar { width:10px; height:10px; }
+  ::-webkit-scrollbar-thumb { background:rgba(140,140,140,.45); border-radius:8px; border:2px solid transparent; background-clip:content-box; }
+  ::-webkit-scrollbar-track { background:transparent; }
+
+  /* Button glow hovers (both themes) */
+  .mini, .atab, .outcome-btn, .modal-close { transition:all .18s ease; }
+  .mini:hover { border-color:var(--gold); color:var(--gold-bright); box-shadow:0 0 0 3px rgba(201,162,75,.22), 0 6px 18px rgba(201,162,75,.35); }
+  .atab:hover { border-color:var(--gold); box-shadow:0 0 0 3px rgba(201,162,75,.20), 0 6px 16px rgba(201,162,75,.30); }
+  .outcome-btn:hover { border-color:var(--gold); box-shadow:0 0 0 3px rgba(201,162,75,.20); }
+
+  /* ---------- Light theme (top-bar toggle, saved per user) — SAM.gov clean white ---------- */
+  :root.pg-light {
+    --bg:#f5f5f7; --bg-2:#ffffff; --card:#ffffff;
+    --text:#1b1b1b; --muted:#565c65; --faint:#71767a;
+    --gold:#8a6d2a; --gold-bright:#7a5c14; --gold-deep:#5f470e;
+    --line:rgba(138,109,42,.45); --line-soft:#dfe1e2;
+  }
+  .pg-light body { background:#ffffff; background-color:#ffffff; background-image:none; color:#1b1b1b; }
+  .pg-light h1, .pg-light h2, .pg-light h3 { color:#1b1b1b; }
+  .pg-light .brand-text { color:#1b1b1b; }
+  .pg-light .atop { border-bottom-color:#dfe1e2; }
+  .pg-light .acard { background:#ffffff; border-color:#dfe1e2; box-shadow:0 1px 4px rgba(0,0,0,.08); }
+  .pg-light .astat { background:#ffffff; border-color:#dfe1e2; box-shadow:0 1px 3px rgba(0,0,0,.06); }
+  .pg-light .astat .v { color:#1b1b1b; }
+  .pg-light .astat .k { color:#565c65; }
+  .pg-light .arow { border-bottom-color:#e6e8ea; }
+  .pg-light .aform input, .pg-light .aform textarea, .pg-light .aform select,
+  .pg-light .note-form textarea, .pg-light .note-form input[type="date"],
+  .pg-light .sr-card select, .pg-light .sr-card textarea, .pg-light .sr-card input[type=text],
+  .pg-light .auth-card input { background:#ffffff; border-color:#aeb0b5; color:#1b1b1b; color-scheme:light; }
+  .pg-light .p-acc { background:#d9e8f6; color:#0b4778; }
+  .pg-light .p-rev { background:#fdf0e0; color:#935b12; }
+  .pg-light .p-done { background:#d9f2e3; color:#1e6b34; }
+  .pg-light .mini { color:#7a5c14; border-color:rgba(138,109,42,.5); }
+  .pg-light .mini.danger { border-color:rgba(181,9,9,.5); color:#b50909; }
+  .pg-light .aerr { color:#b50909; }
+  .pg-light .athumbs img { border-color:#dfe1e2; }
+  .pg-light .atab { border-color:#aeb0b5; background:#ffffff; color:#1b1b1b; }
+  .pg-light .atab .cnt-b { background:rgba(27,27,27,.55); }
+  .pg-light .outcome-btn { border-color:#aeb0b5; background:#ffffff; color:#1b1b1b; }
+  .pg-light .note-follow.done { color:#1e6b34; }
+  .pg-light .cal-frame { background:#ffffff; border-color:#dfe1e2; }
+  .pg-light .modal-overlay { background:rgba(0,0,0,.55); }
+  .pg-light .modal { background:#ffffff; box-shadow:0 30px 70px rgba(0,0,0,.30); }
+  .pg-light .modal-close { background:rgba(0,0,0,.04); color:#1b1b1b; }
+  .pg-light .sr-card, .pg-light .sr-comment { background:#f0f0f0; }
+
+  /* v133: formatted notes (fmtNotes). Clear hierarchy: section
+     subheads, list rows, spaced paragraphs. */
+  .pg-notes { font-size:.95rem; line-height:1.5; }
+  .pg-note-h { font-weight:800; font-size:1.02rem; letter-spacing:.02em; margin:14px 0 6px; }
+  .pg-notes > .pg-note-h:first-child { margin-top:2px; }
+  .pg-note-li { padding-left:18px; text-indent:-14px; margin:3px 0; }
+  .pg-note-p { margin:3px 0; }
+  .pg-note-gap { height:6px; }
+
+  /* Light theme buttons: bold, dark, high contrast */
+  .pg-light .mini { background:#1b1b1b; color:#ffffff; border-color:#1b1b1b; font-weight:700; }
+  .pg-light .mini:hover { background:#c9a24b; border-color:#c9a24b; color:#1b1b1b; box-shadow:0 0 0 3px rgba(201,162,75,.35), 0 8px 22px rgba(201,162,75,.55); transform:translateY(-1px); }
+  .pg-light .mini.danger { background:#b50909; border-color:#b50909; color:#ffffff; }
+  .pg-light .mini.danger:hover { background:#8c0606; border-color:#8c0606; color:#ffffff; box-shadow:0 0 0 3px rgba(181,9,9,.25), 0 8px 22px rgba(181,9,9,.45); transform:translateY(-1px); }
+  .pg-light .btn-ghost { border:2px solid #1b1b1b; color:#1b1b1b; font-weight:700; }
+  .pg-light .btn-ghost:hover { background:#1b1b1b; color:#ffffff; border-color:#1b1b1b; box-shadow:0 8px 22px rgba(0,0,0,.28); transform:translateY(-1px); }
+  .pg-light .btn-gold { background:linear-gradient(135deg,#e3c878,#c9a24b 55%,#a07d2c); color:#191408; box-shadow:0 6px 18px rgba(160,125,44,.35); }
+  .pg-light .btn-gold:hover { box-shadow:0 0 0 3px rgba(201,162,75,.30), 0 10px 26px rgba(201,162,75,.60); transform:translateY(-1px); filter:brightness(1.06); }
+  .pg-light .atab { background:#f0f0f0; border-color:#8d9299; }
+  .pg-light .atab:hover { border-color:#c9a24b; box-shadow:0 0 0 3px rgba(201,162,75,.28), 0 6px 18px rgba(201,162,75,.35); }
+  .pg-light .outcome-btn:hover { border-color:#c9a24b; box-shadow:0 0 0 3px rgba(201,162,75,.28), 0 6px 16px rgba(201,162,75,.30); }
+  .pg-light .modal-close:hover { box-shadow:0 0 0 3px rgba(201,162,75,.30), 0 8px 20px rgba(201,162,75,.45); }
+  .pg-light .atab { background:#f0f0f0; border-color:#8d9299; }
+  .pg-light .atab:hover { border-color:#1b1b1b; }
+  .pg-light .atab .cnt-b { background:#1b1b1b; }
+  .pg-light .outcome-btn { background:#f0f0f0; border-color:#8d9299; font-weight:700; }
+  .pg-light .atag { background:#c9a24b; color:#1b1b1b; border-color:#c9a24b; font-weight:800; }
+  .pg-light .modal-close { background:#1b1b1b; color:#ffffff; border-color:#1b1b1b; }
+  .pg-light .modal-close:hover { background:#c9a24b; color:#1b1b1b; border-color:#c9a24b; }
+  .pg-light .p-acc { background:#b8d4f0; color:#083b66; }
+  .pg-light .p-rev { background:#fbe3bd; color:#7a4a08; }
+  .pg-light .p-done { background:#bfe8cc; color:#14532a; }
+  .pg-light .p-teal { background:#cdeef0; color:#0b5560; }
+  .pg-light .p-bad { background:#fbdcdc; color:#8f1d1d; }
+
+  /* Light theme, Apple finish */
+  .pg-light body { background:#f5f5f7; background-color:#f5f5f7; }
+  .pg-light .atop { background:rgba(255,255,255,.72); border-bottom-color:rgba(0,0,0,.08); }
+  .pg-light .acard { border-color:rgba(0,0,0,.06); box-shadow:0 4px 24px rgba(0,0,0,.06); }
+  .pg-light .astat { border-color:rgba(0,0,0,.06); box-shadow:0 2px 12px rgba(0,0,0,.05); }
+  .pg-light .atabs { background:#e8e8ec; }
+  .pg-light .atab { background:transparent; border-color:transparent; color:#1d1d1f; }
+  .pg-light .atab.on { background:#ffffff; color:#1d1d1f; box-shadow:0 2px 10px rgba(0,0,0,.14); }
+  .pg-light .atab:hover { box-shadow:0 0 0 3px rgba(201,162,75,.22); }
+
+  /* ---------- Left drawer navigation (mirrors the LoraLedger drawer) ---------- */
+  /* Z-stack: backdrop 80 < drawer 90 < hamburger 95 — above the sticky top bar (60), below modals (.modal-overlay 200, .cal2-modal 1200). */
+  #pgNavToggle { display:none; position:fixed; top:10px; left:10px; width:46px; height:46px; border-radius:50%; background:#0b0b0d; border:1px solid rgba(212,168,67,.55); color:#e8bd4e; font-size:20px; line-height:1; align-items:center; justify-content:center; cursor:pointer; z-index:95; box-shadow:0 8px 24px rgba(0,0,0,.45); font-family:inherit; padding:0; }
+  body.pg-nav-on #pgNavToggle { display:flex; }
+  body.pg-nav-on .atop { padding-left:66px; }
+  #pgNavToggle:hover { box-shadow:0 0 0 3px rgba(201,162,75,.22), 0 8px 24px rgba(201,162,75,.35); }
+  #pgNavBackdrop { position:fixed; inset:0; background:rgba(0,0,0,.45); z-index:80; opacity:0; visibility:hidden; transition:opacity .28s ease, visibility 0s .28s; }
+  #pgNavBackdrop.open { opacity:1; visibility:visible; transition:opacity .28s ease; }
+  #pgNavDrawer { position:fixed; left:0; top:0; height:100dvh; width:min(340px,88vw); z-index:90; background:linear-gradient(180deg,#141417,#0b0b0d); border-right:1px solid rgba(212,168,67,.35); border-radius:0 20px 20px 0; box-shadow:24px 0 60px rgba(0,0,0,.55); transform:translateX(-105%); visibility:hidden; transition:transform .28s ease, visibility 0s .28s; display:flex; flex-direction:column; overflow-y:auto; padding:18px 14px 22px; box-sizing:border-box; }
+  #pgNavDrawer.open { transform:translateX(0); visibility:visible; transition:transform .28s ease; }
+  body:not(.pg-nav-on) #pgNavDrawer, body:not(.pg-nav-on) #pgNavBackdrop { display:none; }
+  .pg-nav-head { display:flex; align-items:center; gap:10px; padding:2px 6px 14px; border-bottom:1px solid rgba(255,255,255,.08); margin-bottom:12px; }
+  .pg-nav-brand { font-weight:800; font-size:1rem; color:var(--text); white-space:nowrap; }
+  .pg-nav-brand span { color:var(--gold); }
+  .pg-nav-tag { font-size:.62rem; text-transform:uppercase; letter-spacing:.2em; color:var(--gold); border:1px solid var(--line); border-radius:999px; padding:3px 10px; }
+  #pgNavClose { margin-left:auto; flex:none; width:34px; height:34px; border-radius:50%; border:1px solid rgba(255,255,255,.16); background:transparent; color:var(--text); font-size:17px; line-height:1; cursor:pointer; font-family:inherit; }
+  #pgNavClose:hover { border-color:var(--gold); }
+  .pg-nav-sec { font-size:.66rem; text-transform:uppercase; letter-spacing:.18em; color:var(--faint); padding:10px 8px 6px; }
+  .pg-nav-item { display:flex; align-items:center; justify-content:flex-start; gap:12px; width:100%; text-align:left; padding:12px 14px; margin-bottom:4px; border:1px solid transparent; background:transparent; color:var(--text); font-size:.94rem; font-weight:600; border-radius:12px; cursor:pointer; font-family:inherit; text-decoration:none; box-sizing:border-box; }
+  .pg-nav-item:hover { background:rgba(212,168,67,.12); }
+  .pg-nav-item.active { background:rgba(201,162,75,.16); color:var(--gold-bright); border-color:rgba(212,168,67,.4); }
+  .pg-nav-item .cnt-b { font-size:.75rem; background:rgba(212,168,67,.2); color:#f5d67b; border-radius:999px; padding:2px 8px; font-weight:700; }
+  .pg-nav-item .arr { color:var(--gold); font-size:.85rem; }
+  /* Nav alignment (Edwin, Oct 19): ONE uniform row for every sidebar item.
+     The emoji lives in a fixed-width slot so every emoji shares one x and
+     every label starts at the same x right after it; badge and arrow pin
+     to the right edge via margin-left:auto instead of the old
+     space-between, which flung no-badge labels to the right edge and
+     floated badged labels mid-row. States change colors only, never layout. */
+  .pg-nav-item .tab-emoji { flex:0 0 1.75rem; width:1.75rem; text-align:center; font-size:1.05rem; line-height:1; }
+  .pg-nav-item .cnt-b { margin-left:auto; }
+  .pg-nav-item .arr { margin-left:auto; }
+  .pg-nav-foot { margin-top:auto; padding:14px 8px 0; border-top:1px solid rgba(255,255,255,.08); color:var(--faint); font-size:.76rem; }
+  /* Drawer in the light theme: clean white surface, same gold accents */
+  .pg-light #pgNavDrawer { background:#ffffff; border-right-color:#dfe1e2; box-shadow:24px 0 60px rgba(0,0,0,.18); }
+  .pg-light .pg-nav-head { border-bottom-color:#e6e8ea; }
+  .pg-light .pg-nav-brand { color:#1b1b1b; }
+  .pg-light #pgNavClose { border-color:#aeb0b5; color:#1b1b1b; }
+  .pg-light .pg-nav-item { color:#1b1b1b; }
+  .pg-light .pg-nav-item:hover { background:#f0f0f0; }
+  .pg-light .pg-nav-item.active { background:rgba(201,162,75,.20); color:#7a5c14; border-color:rgba(138,109,42,.45); }
+  .pg-light .pg-nav-item .cnt-b { background:#c9a24b; color:#1b1b1b; }
+  .pg-light .pg-nav-foot { border-top-color:#e6e8ea; }
+
+  /* ---------- Notification bell (hot leads) ---------- */
+  /* Lives inside .atop (sticky, z-index 60 stacking context), so the panel
+     paints above page content but below the modal overlays (z-index 200). */
+  .pg-bell-wrap { position:relative; display:none; }
+  body.pg-nav-on .pg-bell-wrap { display:block; }
+  #pgBell { position:relative; width:38px; height:38px; border-radius:50%; border:1px solid rgba(212,168,67,.55); background:transparent; color:#e8bd4e; font-size:17px; line-height:1; cursor:pointer; font-family:inherit; padding:0; display:flex; align-items:center; justify-content:center; transition:all .18s ease; }
+  #pgBell:hover { border-color:var(--gold); box-shadow:0 0 0 3px rgba(201,162,75,.22), 0 6px 18px rgba(201,162,75,.35); }
+  .pg-bell-badge { position:absolute; top:-6px; right:-6px; min-width:20px; height:20px; border-radius:999px; background:linear-gradient(135deg,#e8bd4e,#c9982f); color:#241a0c; font-size:.72rem; font-weight:800; display:flex; align-items:center; justify-content:center; padding:0 5px; box-shadow:0 4px 10px rgba(0,0,0,.4); }
+  #pgBellPanel { position:absolute; right:0; top:calc(100% + 12px); width:min(360px,88vw); max-height:70vh; overflow-y:auto; border-radius:16px; background:linear-gradient(180deg,#141417,#0b0b0d); border:1px solid rgba(212,168,67,.35); box-shadow:0 24px 60px rgba(0,0,0,.6); padding:14px; z-index:150; }
+  .pg-deepflash { animation: pgDeepFlash 1.3s ease-in-out 2; border-radius:10px; }
+  @keyframes pgDeepFlash { 0%, 55% { background:rgba(212,168,67,.30); } 100% { background:transparent; } }
+  .pg-bell-head { display:flex; align-items:center; justify-content:space-between; gap:10px; padding-bottom:10px; border-bottom:1px solid rgba(255,255,255,.08); margin-bottom:6px; }
+  .pg-bell-item { display:block; width:100%; text-align:left; padding:10px 8px; border:none; border-bottom:1px solid rgba(255,255,255,.06); background:transparent; color:var(--text); cursor:pointer; font-family:inherit; font-size:.9rem; }
+  .pg-bell-item:hover { background:rgba(212,168,67,.10); }
+  .pg-bell-item small { display:block; color:var(--faint); font-size:.78rem; margin-top:2px; }
+  .pg-bell-empty { color:var(--faint); font-size:.88rem; padding:12px 8px; }
+  .pg-light #pgBell { color:#7a5c14; border-color:rgba(138,109,42,.5); }
+  .pg-light #pgBellPanel { background:#ffffff; border-color:#dfe1e2; box-shadow:0 24px 60px rgba(0,0,0,.22); }
+  .pg-light .pg-bell-head { border-bottom-color:#e6e8ea; }
+  .pg-light .pg-bell-item { color:#1b1b1b; border-bottom-color:#e6e8ea; }
+  .pg-light .pg-bell-item:hover { background:#f0f0f0; }
+
+  /* ---------- Hot leads pipeline ---------- */
+  .hl-stage-head { font-size:.8rem; text-transform:uppercase; letter-spacing:.12em; color:var(--gold-bright); margin:18px 0 4px; }
+  .hl-stage-head:first-child { margin-top:2px; }
+  .hl-stage-head .cnt { color:var(--faint); letter-spacing:0; }
+  /* v112: temperature color code everywhere it shows: hot = green,
+     warm = yellow, cold = blue. (The "cold" stage pill shares p-cold,
+     so it follows the same blue.) */
+  .p-cold { background:rgba(80,150,255,.18); color:#9cc2ff; }
+  .pg-light .p-cold { background:#dbeafe; color:#1d4ed8; }
+  .p-hot { background:rgba(46,204,113,.18); color:#7be495; }
+  .pg-light .p-hot { background:#d8f3e1; color:#177245; }
+  .p-warm { background:rgba(255,190,90,.16); color:#ffd28a; }
+  .pg-light .p-warm { background:#fdf0d5; color:#8a5a00; }
+  .hl-filters { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px; }
+  .hl-chip { padding:7px 14px; border-radius:999px; border:1px solid rgba(255,255,255,.14); background:rgba(255,255,255,.04); color:var(--text); font-size:.8rem; font-weight:700; font-family:inherit; cursor:pointer; }
+  .hl-chip .cnt { color:var(--faint); font-weight:400; }
+  .hl-chip.active { border-color:var(--gold); color:var(--gold-bright); background:rgba(201,162,75,.14); }
+  .pg-light .hl-chip { background:#ffffff; border-color:#aeb0b5; color:#1b1b1b; }
+  .pg-light .hl-chip.active { background:#1b1b1b; border-color:#1b1b1b; color:#ffffff; }
+  .pg-light .hl-chip.active .cnt { color:#e8bd4e; }
+  /* v112: temperature filter chips tinted to the same code (hot =
+     green, warm = yellow, cold = blue). Single-class rules on purpose:
+     the .active gold/dark states keep their higher specificity. */
+  .hl-temp-chip-hot { background:rgba(46,204,113,.14); border-color:rgba(46,204,113,.5); }
+  .hl-temp-chip-warm { background:rgba(255,190,90,.14); border-color:rgba(255,190,90,.5); }
+  .hl-temp-chip-cold { background:rgba(80,150,255,.14); border-color:rgba(80,150,255,.5); }
+  .pg-light .hl-temp-chip-hot { background:#d8f3e1; border-color:#7cc79b; }
+  .pg-light .hl-temp-chip-warm { background:#fdf0d5; border-color:#d9b45c; }
+  .pg-light .hl-temp-chip-cold { background:#dbeafe; border-color:#93b8f5; }
+  /* Vendor profile editor (v82) */
+  .vdp-namelink { background:none; border:none; padding:0; font:inherit; font-weight:800; color:inherit; cursor:pointer; text-align:left; }
+  .vdp-namelink:hover { color:var(--gold-bright); text-decoration:underline; }
+  .vdp-chips { display:flex; flex-wrap:wrap; gap:6px; margin:6px 0 4px; min-height:28px; }
+  .vdp-chip { display:inline-flex; align-items:center; gap:7px; padding:5px 6px 5px 11px; border-radius:999px; border:1px solid rgba(201,162,39,.45); background:rgba(201,162,75,.10); font-size:.82rem; font-weight:700; }
+  .vdp-chip button { border:none; background:rgba(140,140,140,.35); color:inherit; width:18px; height:18px; border-radius:50%; cursor:pointer; line-height:1; font-size:.85rem; padding:0; }
+  .vdp-addrow { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  .vdp-addrow select, .vdp-addrow input[type="text"] { flex:1 1 150px; margin-top:6px; padding:10px 12px; border-radius:10px; border:1px solid rgba(255,255,255,.12); background:rgba(255,255,255,.04); color:var(--text); font-size:.95rem; font-family:inherit; }
+  .pg-light .vdp-addrow select, .pg-light .vdp-addrow input[type="text"] { background:#fffdf8; border-color:#e0d3ae; color:#2b2416; }
+  .pg-light .vdp-chip { background:#fdf6dd; border-color:#d9c894; color:#7a6414; }
+  .vdp-check { display:inline-flex; align-items:center; gap:8px; cursor:pointer; margin:0 12px 8px 0; font-size:.92rem; }
+  .vdp-check input { width:19px; height:19px; accent-color:#c9a227; }
+  .vdp-paper { padding:7px 0; border-bottom:1px solid rgba(140,140,140,.16); }
+  .vdp-paper:last-of-type { border-bottom:none; }
+  .hl-dot { display:inline-block; width:9px; height:9px; border-radius:50%; background:linear-gradient(135deg,#e8bd4e,#c9982f); margin-right:8px; box-shadow:0 0 8px rgba(201,162,75,.8); vertical-align:1px; }
+  .hl-stage-sel { padding:7px 10px; border-radius:999px; border:1px solid rgba(255,255,255,.14); background:rgba(255,255,255,.04); color:var(--text); font-size:.8rem; font-family:inherit; cursor:pointer; }
+  .pg-light .hl-stage-sel { background:#ffffff; border-color:#aeb0b5; color:#1b1b1b; }
+  .hl-photo-badge { font-size:.72rem; background:rgba(120,180,255,.14); color:#a9c8ff; border-radius:999px; padding:4px 10px; font-weight:700; white-space:nowrap; }
+  .pg-light .hl-photo-badge { background:#d9e8f6; color:#0b4778; }
+  .sr-modal #hlNoteBody, .sr-modal #hlFormBody, .sr-modal #hlConvertBody, .sr-modal #cqBody, .sr-modal #woPrevBody, .sr-modal #custBody, .sr-modal #custFormBody, .sr-modal #taskFormBody, .sr-modal #taskDateBody { padding: 26px 30px 30px; overflow-y: auto; min-height: 0; flex: 1 1 auto; }
+  @media (max-width: 640px) { .sr-modal #hlNoteBody, .sr-modal #hlFormBody, .sr-modal #hlConvertBody, .sr-modal #cqBody, .sr-modal #woPrevBody, .sr-modal #custBody, .sr-modal #custFormBody, .sr-modal #taskFormBody, .sr-modal #taskDateBody { padding: 20px 20px 24px; } }
+  .woprev-actions { position: sticky; bottom: 0; display: flex; gap: 10px; justify-content: flex-end; align-items: center; flex-wrap: wrap; margin: 16px -30px -30px; padding: 14px 30px; background: #17181c; border-top: 1px solid rgba(201,162,75,.35); }
+  .pg-light .woprev-actions { background: #f6f5f1; border-top-color: #ddd6c2; }
+  @media (max-width: 640px) { .woprev-actions { margin: 16px -18px -24px; padding: 12px 18px; } .woprev-actions .btn { flex: 1 1 auto; } }
+
+  /* ============================================================
+     BOOKS RESKIN (admin v23) — PrimeGuard Books design language
+     applied to the admin dashboard. Purely visual: no ids,
+     classes, markup or handlers changed; every rule below only
+     restyles existing hooks. Where Books uses green for money
+     commands, the admin uses GOLD (per Edwin, Oct 15).
+     Books tokens adopted: ink #141414 / ink-deep #0d0d0f,
+     gold #c9a227, gold-bright #f5c542, gold-deep #8a6d14,
+     gold-soft #fdf6dd, warm page #f6f5f1, warm line #e5e2d8,
+     card radius 14px, stat .v 750 weight / -.02em / tabular,
+     ledger row hairline #f2f0e8, soft shadow
+     0 1px 3px rgba(20,20,20,.07), 0 4px 14px rgba(20,20,20,.05),
+     focus ring rgba(201,162,39,.4), type stack
+     "Avenir Next","Segoe UI",system-ui.
+     ============================================================ */
+
+  /* Books type stack for the admin (headings keep the site display face) */
+  body { font-family:"Avenir Next","Segoe UI",system-ui,-apple-system,"Inter",sans-serif; }
+
+  /* Layout rhythm: Books' 1120px measure + 14px-gap breathing room */
+  .awrap { max-width:1120px; }
+  .asec { padding-top:28px; }
+  .asec h2 { letter-spacing:-.01em; }
+
+  /* Top bar: Books' bar gets its 2px gold rule underneath */
+  .atop { border-bottom:2px solid rgba(201,162,75,.55); }
+
+  /* Cards: Books treatment — 14px radius, warm gold hairline, soft layered shadow */
+  .acard { background:linear-gradient(180deg,#151517,#101012); border-color:rgba(201,162,75,.14); border-radius:14px; box-shadow:0 1px 3px rgba(0,0,0,.35), 0 10px 30px rgba(0,0,0,.35); padding:22px; }
+  .acard h3 { font-size:17px; letter-spacing:-.01em; }
+  .acard .sub, .sub { line-height:1.5; }
+
+  /* Stat tiles: Books .stat pattern — capped label, big tabular numeral */
+  .astats { gap:14px; margin:22px 0 8px; }
+  .astat { background:#151517; border-color:rgba(201,162,75,.14); border-radius:14px; box-shadow:0 1px 3px rgba(0,0,0,.35), 0 4px 14px rgba(0,0,0,.25); padding:16px 18px; }
+  .astat .l { font-size:.72rem; letter-spacing:.08em; }
+  .astat .v { font-size:1.75rem; font-weight:750; letter-spacing:-.02em; font-variant-numeric:tabular-nums; margin-top:3px; }
+
+  /* Ledger rows: Books table rhythm on the .arow lists */
+  .arow { padding:11px 6px; border-bottom-color:rgba(255,255,255,.055); font-variant-numeric:tabular-nums; }
+  .arow:last-child { border-bottom:none; }
+
+  /* Active tab: Books tabs — ink surface, gold text (commands stay gold) */
+  .atab.active { background:#0d0d0f; color:var(--gold-bright); border-color:rgba(201,162,75,.5); box-shadow:0 2px 10px rgba(0,0,0,.35); }
+  .outcome-btn.active { background:#0d0d0f; color:var(--gold-bright); border-color:rgba(201,162,75,.5); }
+
+  /* Pills: Books pill metrics */
+  .pill { text-transform:none; letter-spacing:.02em; font-size:.72rem; padding:3px 10px; }
+
+  /* .btn-sm existed in the markup with no metrics — Books .btn.small sizing */
+  .btn-sm, .btn-ghost.btn-sm, .btn-gold.btn-sm { padding:7px 15px; font-size:.83rem; }
+
+  /* Secondary buttons pick up Books' warm gold hairline */
+  .btn-ghost { border-color:rgba(201,162,75,.35); }
+
+  /* Modals: Books card radius + deep soft shadow */
+  .modal { border-radius:16px; border-color:rgba(201,162,75,.30); box-shadow:0 18px 50px rgba(0,0,0,.5); }
+  .modal h3 { letter-spacing:-.01em; }
+
+  /* Inner modal panels: Books inset card (lifted surface, warm hairline) */
+  .sr-card { background:rgba(255,255,255,.045); border-color:rgba(201,162,75,.14); border-radius:14px; }
+  .sr-card h4 { font-size:.8rem; }
+  .sr-comment { background:rgba(255,255,255,.045); border-radius:0 12px 12px 0; }
+
+  /* Calendar editor: Books modal shadow (grid rules stay in the cal2 block below) */
+  #cal2Modal .cal2-modal-card { box-shadow:0 18px 50px rgba(0,0,0,.45); }
+  .cal2-nav { border-radius:9px; }
+  .cal2-nav:hover { border-color:var(--gold); }
+  .cal2-dayitem:hover { border-color:var(--gold); }
+
+  /* Drawer + bell: Books radius language */
+  #pgNavDrawer { box-shadow:24px 0 60px rgba(0,0,0,.55), 0 0 0 1px rgba(201,162,75,.12); }
+  #pgBellPanel { border-radius:14px; }
+
+  /* Login card: Books gate-card (radius, surface, deep soft shadow) */
+  .auth-card { background:linear-gradient(180deg,#151517,#101012); border:1px solid rgba(201,162,75,.16); border-radius:22px; box-shadow:0 18px 50px rgba(0,0,0,.45); padding:28px; }
+
+  /* ---------- Books reskin, light theme: warm off-white canvas, white cards, warm hairlines ---------- */
+  :root.pg-light { --bg:#f6f5f1; --line-soft:#e5e2d8; }
+  .pg-light body { background:#f6f5f1; background-color:#f6f5f1; }
+  .pg-light .atop { background:rgba(246,245,241,.82); border-bottom:2px solid rgba(201,162,39,.6); }
+  .pg-light .acard { background:#ffffff; border-color:#e5e2d8; box-shadow:0 1px 3px rgba(20,20,20,.07), 0 4px 14px rgba(20,20,20,.05); }
+  .pg-light .astat { background:#ffffff; border-color:#e5e2d8; box-shadow:0 1px 3px rgba(20,20,20,.07), 0 4px 14px rgba(20,20,20,.05); }
+  .pg-light .arow { border-bottom-color:#f2f0e8; }
+  .pg-light .atabs { background:#edebe2; }
+  .pg-light .atab.active { background:#0d0d0f; border-color:#0d0d0f; color:#f5c542; box-shadow:0 2px 10px rgba(20,20,20,.25); }
+  .pg-light .outcome-btn.active { background:#0d0d0f; border-color:#0d0d0f; color:#f5c542; }
+  .pg-light .modal { border-color:#e5e2d8; box-shadow:0 18px 50px rgba(20,20,20,.22); }
+  .pg-light .sr-card, .pg-light .sr-comment { background:#faf9f5; border-color:#e5e2d8; }
+  .pg-light #pgNavDrawer { border-right-color:#e5e2d8; }
+  .pg-light .pg-nav-head { border-bottom-color:#e5e2d8; }
+  .pg-light .pg-nav-foot { border-top-color:#e5e2d8; }
+  .pg-light .pg-nav-item:hover { background:#fdf6dd; }
+  .pg-light #pgBellPanel { border-color:#e5e2d8; }
+  .pg-light .pg-bell-head { border-bottom-color:#e5e2d8; }
+  .pg-light .pg-bell-item { border-bottom-color:#f2f0e8; }
+  .pg-light #cal2Modal .cal2-modal-card { border-color:#e5e2d8; box-shadow:0 18px 50px rgba(20,20,20,.25); }
+  .pg-light .auth-card { background:#ffffff; border-color:#e5e2d8; box-shadow:0 18px 50px rgba(20,20,20,.18); }
+
+  /* ============================================================
+     HOT LEADS WORK QUEUE (v23) — one prioritized card feed.
+     Temperature is carried by each card's left border; stage is
+     moved with the inline stepper instead of select menus.
+     ============================================================ */
+  #ad-hl-filters { display:block; }
+  .hl-filter-row { display:flex; flex-wrap:wrap; gap:8px; }
+  .hl-filter-row + .hl-filter-row { margin-top:8px; }
+  .hl-stage-chip.active { background:#0d0d0f; border-color:#0d0d0f; color:#f5c542; }
+  .hl-stage-chip.active .cnt { color:#f5c542; }
+  .pg-light .hl-stage-chip.active { background:#0d0d0f; border-color:#0d0d0f; color:#f5c542; }
+  .pg-light .hl-stage-chip.active .cnt { color:#f5c542; }
+  #ad-hl-list { display:flex; flex-direction:column; gap:10px; }
+  #ad-wo-list { display:flex; flex-direction:column; gap:10px; }
+  #ad-wo-filters { display:block; }
+  .woq-card { border-left-color:#6b7c93; }
+  .woq-card.woq-action { border-left-color:#d9a92c; }
+  .woq-card.woq-progress { border-left-color:#6b7c93; }
+  .woq-card.woq-done { border-left-color:#565b63; }
+  .woq-card.woq-done .hlq-name { color:var(--faint); }
+  .pg-light .woq-card.woq-action { border-left-color:#b07d10; }
+  .woq-send { border-top:1px solid rgba(255,255,255,.08); margin-top:11px; padding-top:11px; }
+  .woq-send .wo-send { align-items:center; display:flex; flex-wrap:wrap; gap:7px; }
+  .woq-send select { background:rgba(255,255,255,.04); border:1px solid rgba(255,255,255,.12); border-radius:999px; color:var(--text); font-family:inherit; font-size:.8rem; padding:7px 10px; }
+  .pg-light .woq-send { border-top-color:#e5e2d8; }
+  .pg-light .woq-send select { background:#ffffff; border-color:#aeb0b5; color:#1b1b1b; }
+  .woprev-sec { margin-top:12px; }
+  .woprev-mail { white-space:pre-wrap; word-break:break-word; font-size:.88rem; line-height:1.55; background:rgba(0,0,0,.28); border:1px solid rgba(255,255,255,.09); border-radius:10px; padding:12px 14px; margin-top:8px; }
+  .pg-light .woprev-mail { background:#ffffff; border-color:#e5e2d8; }
+  .woprev-subj { font-weight:700; font-size:.9rem; margin-top:10px; }
+  .woprev-recip { padding:5px 0; border-bottom:1px solid rgba(255,255,255,.06); font-size:.9rem; }
+  .woprev-recip:last-child { border-bottom:none; }
+  .pg-light .woprev-recip { border-bottom-color:#eee9db; }
+  .woprev-langrow { display:flex; align-items:center; flex-wrap:wrap; gap:7px; margin-top:14px; }
+  .woprev-pushline { background:rgba(0,0,0,.28); border:1px solid rgba(255,255,255,.09); border-radius:10px; padding:10px 12px; font-size:.88rem; margin-top:8px; }
+  .pg-light .woprev-pushline { background:#ffffff; border-color:#e5e2d8; }
+  .woprev-portal { border:1px dashed rgba(201,162,75,.45); border-radius:12px; padding:12px 14px; margin-top:8px; }
+  .woprev-pcat { font-size:.72rem; letter-spacing:.08em; text-transform:uppercase; color:var(--gold-bright); font-weight:700; }
+  .woprev-ptitle { margin:4px 0 6px; font-size:1.02rem; }
+  .woprev-pdetails { font-size:.9rem; }
+  .woprev-thumbs { display:flex; gap:6px; margin:8px 0; }
+  .woprev-thumbs img { width:64px; height:64px; object-fit:cover; border-radius:8px; }
+  .woprev-pmeta { font-size:.88rem; margin:8px 0 10px; }
+  .hlq-card { background:#151517; border:1px solid rgba(201,162,75,.16); border-left:5px solid #6b7c93; border-radius:14px; padding:12px 14px; box-shadow:0 1px 3px rgba(0,0,0,.35), 0 4px 14px rgba(0,0,0,.25); }
+  /* v112: card edge follows the temperature code: hot = green,
+     warm = yellow, cold = blue. */
+  .hlq-temp-hot { border-left-color:#2e9e5b; }
+  .hlq-temp-warm { border-left-color:#d9a92c; }
+  .hlq-temp-cold { border-left-color:#2f6fd0; }
+  .pg-light .hlq-card { background:#ffffff; border-color:#e5e2d8; box-shadow:0 1px 3px rgba(20,20,20,.07), 0 4px 14px rgba(20,20,20,.05); }
+  .pg-light .hlq-temp-hot { border-left-color:#2e9e5b; }
+  .pg-light .hlq-temp-warm { border-left-color:#d9a92c; }
+  .pg-light .hlq-temp-cold { border-left-color:#2f6fd0; }
+  .hlq-head { display:flex; align-items:flex-start; justify-content:space-between; gap:10px; }
+  .hlq-name { border:0; background:transparent; color:var(--text); cursor:pointer; font-family:inherit; font-size:1rem; font-weight:750; line-height:1.25; padding:0; text-align:left; }
+  .hlq-name:hover { color:var(--gold-bright); text-decoration:underline; text-underline-offset:3px; }
+  .pg-light .hlq-name { color:#141414; }
+  .pg-light .hlq-name:hover { color:#8a6d14; }
+  .hlq-service { color:var(--faint); font-size:.86rem; line-height:1.45; margin-top:3px; }
+  .pg-light .hlq-service { color:#55534a; }
+  .hlq-notes { color:var(--text); font-size:.9rem; line-height:1.45; margin:7px 0 0; opacity:.9; }
+  .pg-light .hlq-notes { color:#3c3a33; opacity:1; }
+  .hlq-stepper { display:flex; align-items:center; margin-top:11px; min-width:0; overflow-x:auto; padding-bottom:2px; }
+  .hlq-step { border:0; background:transparent; color:var(--faint); cursor:pointer; flex:0 0 auto; font-family:inherit; font-size:.62rem; font-weight:700; letter-spacing:.03em; padding:3px 1px; text-transform:uppercase; white-space:nowrap; }
+  .hlq-step.done { color:#c9a227; }
+  .hlq-step.now { background:#fdf6dd; border-radius:980px; color:#141414; padding:3px 8px; }
+  .hlq-cold-now { cursor:default; }
+  .hlq-step-line { background:rgba(255,255,255,.14); flex:1 1 8px; height:1px; margin:0 5px; min-width:6px; }
+  .pg-light .hlq-step-line { background:#e5e2d8; }
+  .hlq-park { background:transparent; border:0; color:var(--gold-bright); cursor:pointer; flex:0 0 auto; font-family:inherit; font-size:.72rem; font-weight:700; margin-left:7px; padding:3px 2px; white-space:nowrap; }
+  .pg-light .hlq-park { color:#8a6d14; }
+  .hlq-actions { display:flex; gap:7px; margin-top:11px; }
+  .hlq-action { flex:1 1 0; justify-content:center; text-align:center; }
+  .hlq-action-primary { background:#0d0d0f; border-color:rgba(201,162,75,.55); color:#f5c542; }
+  .hlq-action-ghost { background:transparent; border-color:rgba(255,255,255,.16); color:var(--text); }
+  .hlq-action:disabled { cursor:default; opacity:.65; }
+  .pg-light .hlq-action-primary { background:#141414; border-color:#141414; color:#ffffff; }
+  .pg-light .hlq-action-ghost { background:#ffffff; border-color:#141414; color:#141414; }
+  .pg-light .hlq-action-ghost:hover { background:#fdf6dd; border-color:#141414; color:#141414; }
+  .hlq-foot { align-items:center; display:flex; gap:10px; margin-top:10px; }
+  .hlq-idle { color:var(--faint); font-size:.78rem; font-variant-numeric:tabular-nums; font-weight:700; }
+  .hlq-idle.amber { color:#d9a92c; }
+  .hlq-idle.red { color:#ff8a75; }
+  .pg-light .hlq-idle.amber { color:#b07d10; }
+  .pg-light .hlq-idle.red { color:#b50909; }
+  .hlq-manage { display:flex; gap:4px; margin-left:auto; }
+  .hlq-manage-btn { background:transparent; border:0; color:var(--gold-bright); cursor:pointer; font-family:inherit; font-size:.76rem; font-weight:700; padding:2px 4px; }
+  .hlq-manage-btn.danger { color:#ff9d9d; }
+  .pg-light .hlq-manage-btn { color:#8a6d14; }
+  .pg-light .hlq-manage-btn.danger { color:#b50909; }
+  .hlq-source { color:var(--faint); font-size:.78rem; white-space:nowrap; }
+  .hlq-head-right { align-items:center; display:flex; flex:0 0 auto; gap:8px; }
+  .woq-open-btn { font-size:.74rem; font-weight:700; padding:5px 12px; }
+  .woq-detail { border-top:1px solid rgba(255,255,255,.08); margin-top:11px; padding-top:11px; }
+  .pg-light .woq-detail { border-top-color:#e5e2d8; }
+  .woq-drow { display:flex; gap:10px; font-size:.88rem; line-height:1.45; padding:2px 0; }
+  .woq-dlabel { color:var(--faint); flex:0 0 108px; font-size:.74rem; font-weight:700; letter-spacing:.04em; padding-top:2px; text-transform:uppercase; }
+  .pg-light .woq-dlabel { color:#55534a; }
+  .woq-dval { color:var(--text); min-width:0; overflow-wrap:anywhere; }
+  .pg-light .woq-dval { color:#141414; }
+  .woq-dblock { margin-top:10px; }
+  .woq-dblock h4 { color:var(--gold-bright); font-size:.76rem; letter-spacing:.05em; margin:0 0 5px; text-transform:uppercase; }
+  .pg-light .woq-dblock h4 { color:#8a6d14; }
+  .woq-dblock p { color:var(--text); font-size:.9rem; line-height:1.55; margin:0; overflow-wrap:anywhere; }
+  .pg-light .woq-dblock p { color:#3c3a33; }
+  .woq-thumbs img { height:74px; width:104px; }
+  .woq-vids a { color:var(--gold-bright); font-weight:700; }
+  .pg-light .woq-vids a { color:#8a6d14; }
+  .woq-dmeta { color:var(--faint); font-size:.78rem; margin:10px 0 0; }
+  .woq-thumb-btn { background:none; border:0; cursor:zoom-in; display:block; padding:0; }
+  .woq-thumb-btn:hover img { border-color:var(--gold); }
+  .pg-lightbox { cursor:zoom-out; z-index:400; }
+  .pg-lightbox img { border:1px solid rgba(201,162,75,.45); border-radius:14px; box-shadow:0 30px 80px rgba(0,0,0,.6); max-height:92vh; max-width:94vw; object-fit:contain; }
+  .pg-light .pg-lightbox { background:rgba(0,0,0,.78); }
+  .pg-light .pg-lightbox img { border-color:rgba(201,162,75,.4); box-shadow:0 30px 80px rgba(0,0,0,.45); }
+  /* v86: lightbox gallery controls, Daylight look (white discs, gold ring) */
+  .pg-lb-nav { position:absolute; top:50%; transform:translateY(-50%); z-index:2; width:56px; height:56px; border-radius:50%;
+    background:rgba(255,255,255,.94); border:1px solid rgba(201,162,75,.7); color:#7a5c10; font-size:2.1rem; line-height:1;
+    display:flex; align-items:center; justify-content:center; cursor:pointer; box-shadow:0 8px 24px rgba(0,0,0,.4); padding:0 0 4px; }
+  .pg-lb-nav:hover { background:#fff; }
+  .pg-lb-prev { left:14px; }
+  .pg-lb-next { right:14px; }
+  .pg-lb-count { position:absolute; left:50%; bottom:18px; transform:translateX(-50%); z-index:2;
+    background:rgba(24,21,14,.78); border:1px solid rgba(201,162,75,.55); border-radius:999px;
+    color:#f6ecd2; font-size:.85rem; font-weight:700; letter-spacing:.04em; padding:5px 15px; }
+  @media (max-width:640px) { .pg-lb-nav { width:52px; height:52px; } .pg-lb-prev { left:8px; } .pg-lb-next { right:8px; } }
+  /* v86: labeled Back control on detail modals (first row of the modal,
+     top-left; the x close stays top-right). Same close path as the x. */
+  .pg-backbtn { align-self:flex-start; margin:14px 0 0 18px; padding:7px 14px 8px 11px; border-radius:999px;
+    background:rgba(255,255,255,.07); border:1px solid rgba(201,162,75,.55); color:var(--gold-bright);
+    font-size:.85rem; font-weight:700; line-height:1; cursor:pointer; }
+  .pg-backbtn:hover { background:rgba(201,162,75,.16); }
+  .pg-light .pg-backbtn { background:#ffffff; color:#7a5c10; border-color:rgba(201,162,75,.7); box-shadow:0 2px 8px rgba(20,20,20,.10); }
+  @media (max-width:640px) {
+    .hlq-stepper { flex-wrap:wrap; overflow-x:visible; row-gap:5px; }
+    .hlq-step-line { flex-basis:10px; }
+    .hlq-park { margin-left:auto; }
+    .hlq-foot { flex-wrap:wrap; }
+    .hlq-source { margin-left:auto; }
+  }
+
+  /* ---------- Tasks page + CRM customers (Wave 2) ---------- */
+  #ad-cust-list { display:flex; flex-direction:column; gap:10px; }
+  .tk-group-h { font-size:.78rem; font-weight:800; letter-spacing:.12em; text-transform:uppercase; color:var(--muted); margin:20px 0 2px; }
+  .tk-group-h.overdue { color:#ff9d9d; }
+  .pg-light .tk-group-h.overdue { color:#b50909; }
+  .cust-lastsvc { font-size:1.08rem; font-weight:800; color:var(--gold-bright); white-space:nowrap; }
+  .cust-lastsvc.none { color:var(--faint); font-size:.95rem; }
+  .cust-lastsvc.big { font-size:1.3rem; white-space:normal; }
+  .pg-light .cust-lastsvc { color:#8a6d14; }
+  .pg-light .cust-lastsvc.none { color:#8a8f98; }
+  a.mini { text-decoration:none; display:inline-block; }
+
+  /* Tasks page filter chips (v43 CSS, restored in v45) + Two Column Pro profile (v45) */
+  .tkf-chips { display:flex; flex-wrap:wrap; gap:8px; margin:0 0 14px; }
+  .tkf-chip { border:1px solid rgba(201,162,39,.45); background:transparent; color:var(--muted); border-radius:999px; padding:7px 13px; font:inherit; font-size:.82rem; font-weight:700; cursor:pointer; }
+  .tkf-chip.active { background:#c9a227; border-color:#c9a227; color:#fff; }
+  .pg-light .tkf-chip { color:#7a5f16; }
+  .tkf-chip b { font-weight:800; }
+  #custModal .sr-modal { max-width: 1060px; }
+  .cust-scrollbox { max-height: 340px; overflow-y: auto; -webkit-overflow-scrolling: touch; padding-right: 4px; }
+  /* Form modals must paint ABOVE the customer profile modal: all overlays share z-index 200, so DOM order put #custModal (later in the file) on top of the Edit / task / note forms opened from inside it, making Edit look dead. (v49) */
+  #custFormModal, #taskFormModal, #taskDateModal, #hlNoteModal { z-index: 320; }
+  .aform .sr-actions { margin-top:10px; }
+  .aform h3, .sr-modal h3 { margin-bottom:6px; }
+  .cust-contact-row { padding:7px 0; border-bottom:1px dashed rgba(128,128,128,.22); }
+  .cust-contact-row span { display:block; font-size:.68rem; font-weight:800; letter-spacing:.07em; text-transform:uppercase; color:var(--muted); margin-bottom:2px; }
+  .cust-contact-row a { font-size:1rem; font-weight:700; color:var(--gold-bright); text-decoration:none; word-break:break-all; }
+  .cust-contact-row .cust-none { font-size:.92rem; font-weight:600; color:var(--faint); }
+  .pg-light .cust-contact-row a { color:#8a6d14; }
+  .cust-contact-meta { margin-top:10px; }
+  .cust-contact-meta .cust-kv span, .cust-contact-meta .cust-kv strong { font-size:.8rem; }
+  .cust-sortsel { padding: 5px 8px; border-radius: 8px; border: 1px solid rgba(128,128,128,.35); background: transparent; color: var(--text); font: inherit; font-size: .78rem; }
+  .cust-strip { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin:0 0 14px; }
+  .cust-tile { border:1px solid rgba(128,128,128,.25); border-radius:12px; padding:10px 12px; display:flex; flex-direction:column; gap:2px; }
+  .cust-tile-v { font-weight:800; font-size:1.02rem; color:var(--text); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .cust-tile-l { font-size:.68rem; font-weight:800; letter-spacing:.07em; text-transform:uppercase; color:var(--muted); }
+  .cust-grid { display:grid; grid-template-columns:1fr 320px; gap:14px; align-items:start; }
+  .cust-main, .cust-rail { display:flex; flex-direction:column; min-width:0; }
+  .cust-kv { display:flex; justify-content:space-between; gap:12px; padding:6px 0; border-bottom:1px dashed rgba(128,128,128,.22); }
+  .cust-kv:last-child { border-bottom:none; }
+  .cust-kv span { color:var(--muted); font-size:.86rem; }
+  .cust-kv strong { color:var(--text); font-size:.9rem; text-align:right; }
+  .tl-item { display:flex; gap:10px; padding:7px 0; border-bottom:1px dashed rgba(128,128,128,.18); }
+  .tl-item:last-child { border-bottom:none; }
+  .tl-ic { font-size:1rem; line-height:1.3; }
+  .tl-tx p { margin:0; font-size:.9rem; color:var(--text); }
+  .tl-tx small { color:var(--muted); }
+  .cust-task-row { display:flex; align-items:center; gap:10px; padding:7px 0; border-bottom:1px dashed rgba(128,128,128,.18); }
+  .cust-task-row:last-child { border-bottom:none; }
+  .cust-task-tx { flex:1; min-width:0; display:flex; flex-direction:column; }
+  .cust-task-tx small { color:var(--muted); }
+  @media (max-width: 900px) { .cust-grid { display:flex; flex-direction:column; } .cust-rail { display:contents; } .cust-main { order:1; } .cust-rail > .sr-card { order:2; } .cust-rail > .cust-contact-card { order:0; } .cust-strip { grid-template-columns:repeat(2,1fr); } }
+  /* ---------- Daylight Twin reskin (Edwin's pick: option A, 2026-10-16) ---------- */
+  .abrand, .pg-nav-brand { font-family:Georgia,'Times New Roman',serif; letter-spacing:.01em; }
+  .asec h2, .acard h3 { font-family:Georgia,'Times New Roman',serif; }
+  .astat .v { font-family:Georgia,'Times New Roman',serif; font-weight:700; }
+  /* Dark theme, warmed to match: Daylight after dark */
+  .acard { background:linear-gradient(180deg,#1e1811,#120e09); border-color:rgba(201,162,75,.18); }
+  .astat { background:rgba(255,244,214,.04); border-color:rgba(201,162,75,.16); }
+  .atop { background:rgba(20,14,8,.78); }
+  #pgNavDrawer { background:linear-gradient(180deg,#1c1610,#100c07); }
+  #pgBellPanel { background:linear-gradient(180deg,#1c1610,#100c07); }
+  /* Light theme: Daylight Twin (cream canvas, frosted panels, gold accents) */
+  .pg-light body { background:#f7f1e3; }
+  .pg-light .atop { background:linear-gradient(rgba(247,241,227,.88),rgba(247,241,227,.96)),url("assets/hero-home-daylight.jpg") center 32%/cover no-repeat; border-bottom:1px solid #e7dcc3; }
+  .pg-light .acard { background:rgba(255,255,255,.92); border:1px solid #eadfc6; box-shadow:0 10px 30px rgba(120,96,30,.08); }
+  .pg-light .astat { background:rgba(255,255,255,.92); border:1px solid #eadfc6; box-shadow:0 6px 18px rgba(120,96,30,.06); }
+  .pg-light .hlq-card { background:#ffffff; border:1px solid #eadfc6; box-shadow:0 6px 18px rgba(120,96,30,.06); }
+  .pg-light .arow { border-bottom-color:#f0e6cd; }
+  .pg-light #pgNavDrawer { background:rgba(255,255,255,.94); backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px); border-right-color:#e7dcc3; }
+  .pg-light #pgBellPanel { background:#ffffff; border-color:#e7dcc3; }
+  .pg-light .pg-nav-item.active { background:linear-gradient(135deg,#e9c766,#c9a227); color:#ffffff; border-color:transparent; box-shadow:0 4px 12px rgba(201,162,39,.35); }
+  .pg-light .pg-nav-item .cnt-b { background:#efe3c2; color:#7a6414; }
+  .pg-light .pg-nav-item.active .cnt-b { background:rgba(255,255,255,.35); color:#ffffff; }
+  .pg-light .mini { background:#ffffff; border-color:#d9c894; color:#7a6414; }
+  .pg-light .aform input, .pg-light .aform textarea, .pg-light .aform select, .pg-light .note-form textarea, .pg-light .note-form input[type="date"] { background:#fffdf8; border-color:#e0d3ae; color:#2b2416; }
+  .pg-light .atabs { background:rgba(255,255,255,.65); }
+
+  .tk-filters { display:flex; gap:8px; flex-wrap:wrap; margin:4px 0 14px; }
+  .tk-chip { padding:7px 14px; border-radius:999px; border:1px solid var(--line); background:transparent; color:var(--text); font-size:.8rem; font-weight:700; cursor:pointer; font-family:inherit; }
+  .tk-chip.on { background:linear-gradient(135deg,#e9c766,#c9a227); color:#241a0c; border-color:transparent; }
+  .pg-light .tk-chip { background:#ffffff; border-color:#d9c894; color:#7a6414; }
+  .pg-light .tk-chip.on { background:linear-gradient(135deg,#e9c766,#c9a227); color:#ffffff; border-color:transparent; }
+
+  /* v96 staging: work order weather chip (Open-Meteo, filled async by
+     pgWxHydrate in admin-v96-staging.js; empty until data lands). */
+  .woq-wx { display:inline-flex; align-items:center; gap:4px; padding:1px 8px; margin-left:6px;
+    border:1px solid var(--line); border-radius:999px; font-size:.78rem; font-weight:600;
+    white-space:nowrap; vertical-align:middle; }
+  .woq-wx:empty { display:none; }
+  .woq-wx .woq-wx-pop { color:var(--faint); font-weight:600; }
+  .woq-wx.rain { border-color:#c0392b; color:#c0392b; }
+  .woq-wx.rain .woq-wx-pop { color:#c0392b; }
+  .woq-wx .woq-wx-dot { width:7px; height:7px; border-radius:50%; background:#c0392b; flex:none; }
+  .pg-light .woq-wx.rain { border-color:#b03a2e; color:#b03a2e; }
+</style>
+<script>(function(){try{if(localStorage.getItem("pg_admin_theme")!=="dark")document.documentElement.classList.add("pg-light");}catch(e){}})();</script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="admin-modern.css?v=14">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8217167106635839" crossorigin="anonymous"></script>
+<style>
+  /* v144 ticket UI (Dec 15, 2026); v145 adds completed documents,
+     search + sort, edit and void (Dec 15, 2026) */
+  .hlq-ticket { flex:0 0 auto; font-size:.72rem; font-weight:800; letter-spacing:.04em; color:var(--gold-bright,#f5d67b); background:rgba(212,168,67,.16); border:1px solid rgba(212,168,67,.45); border-radius:999px; padding:2px 9px; margin-left:8px; }
+  .ta-row { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:10px 0; border-top:1px solid rgba(255,255,255,.08); }
+  .ta-sub { color:var(--faint); font-size:.85rem; }
+  .ta-side { white-space:nowrap; }
+  .ta-chip { display:inline-block; font-size:.72rem; font-weight:700; padding:2px 9px; border-radius:999px; border:1px solid var(--line); color:var(--muted); margin-left:8px; }
+  .ta-chip.warn { border-color:#a33; color:#e88; }
+  .ta-tools { display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin:0 0 6px; }
+  .ta-tools .pg-list-search { flex:1 1 240px; margin:0; }
+</style>
+</head>
+<body>
+<button id="pgNavToggle" type="button" aria-label="Open menu">&#9776;</button>
+<div id="pgNavBackdrop"></div>
+<aside id="pgNavDrawer" aria-label="Admin navigation">
+  <div class="pg-nav-head">
+    <div class="pg-nav-brand">PrimeGuard <span>Preservation</span></div>
+    <div class="pg-nav-tag">Admin</div>
+    <button id="pgNavClose" type="button" aria-label="Close menu">&times;</button>
+  </div>
+  <div class="pg-nav-sec">Navigate</div>
+  <button class="pg-nav-item active" type="button" data-atab="home">Home</button>
+  <button class="pg-nav-item" type="button" data-atab="hotleads">Hot Leads <span class="cnt-b" id="pg-nav-b-hotleads" style="display:none">0</span></button>
+  <button class="pg-nav-item" type="button" data-atab="work">Work orders <span class="cnt-b" id="pg-nav-b-work-review" style="display:none;background:#c0392b;color:#fff">0</span></button>
+  <button class="pg-nav-item" type="button" data-atab="recurring">Recurring Plans <span class="cnt-b" id="pg-nav-b-recurring" style="display:none">0</span></button>
+  <button class="pg-nav-item" type="button" data-atab="quotes">Quotes to review <span class="cnt-b" id="pg-nav-b-quotes">0</span></button>
+  <button class="pg-nav-item" type="button" data-atab="vendors">Vendors <span class="cnt-b" id="pg-nav-b-vendors">0</span></button>
+  <button class="pg-nav-item" type="button" data-atab="vprogress">Vendor Progress</button>
+  <button class="pg-nav-item" type="button" data-atab="followups">Tasks <span class="cnt-b" id="pg-nav-b-followups">0</span></button>
+  <button class="pg-nav-item" type="button" data-atab="customers">CRM</button>
+  <button class="pg-nav-item" type="button" data-atab="conversations">Conversations <span class="cnt-b" id="pg-nav-b-conversations" style="display:none;background:#c0392b;color:#fff">0</span></button>
+  <button class="pg-nav-item" type="button" data-atab="contracts">Contracts <span class="cnt-b" id="pg-nav-b-contracts" style="display:none">0</span></button>
+  <button class="pg-nav-item" type="button" data-atab="calendar">Calendar</button>
+  <button class="pg-nav-item" type="button" data-atab="team">Acquisition managers</button>
+  <button class="pg-nav-item" type="button" data-atab="activity" id="pg-nav-activity">Staff activity</button>
+  <button class="pg-nav-item" type="button" data-atab="traffic" id="pg-nav-traffic" style="display:none">Traffic</button>
+  <div class="pg-nav-sec">Open</div>
+  <a class="pg-nav-item" href="https://earth.google.com/earth/d/1YGd8Uu_nKUiL_gTt5ErZoBf_ToK4e9--?usp=sharing" target="_blank" rel="noopener">Visual map (globe) <span class="arr">&#8599;</span></a>
+  <a class="pg-nav-item" href="https://primeguard-books.web.app" target="_blank" rel="noopener">PrimeGuard Books <span class="arr">&#8599;</span></a>
+  <a class="pg-nav-item" href="/bridge.html">Ava Chat <span class="arr">&#8599;</span></a>
+  <button class="pg-nav-item" type="button" data-atab="referrals">Referral codes</button>
+  <div class="pg-nav-foot">PrimeGuard Preservation LLC &middot; Admin</div>
+</aside>
+<div class="awrap">
+  <div class="atop">
+    <a class="abrand" href="index.html" style="text-decoration:none;color:inherit">PrimeGuard <span>Preservation</span></a>
+    <div class="atag">Admin</div>
+    <div class="aright">
+      <a class="atop-site" href="index.html">&#8592; View site</a>
+      <span id="ad-who" style="font-size:.85rem;color:var(--muted)"></span>
+      <div class="pg-bell-wrap">
+        <button id="pgBell" type="button" aria-label="Notifications">&#128276;<span class="pg-bell-badge hidden" id="pgBellBadge">0</span></button>
+        <div id="pgBellPanel" class="hidden">
+          <div class="pg-bell-head"><strong>New hot leads</strong><button class="mini" type="button" id="pgBellAll">Mark all seen</button></div>
+          <div id="pgBellList"></div>
+        </div>
+      </div>
+      <button class="mini" type="button" id="ad-theme">&#9728; Light</button>
+      <a href="#" id="ad-logout" style="color:var(--muted);font-size:.85rem">Log out</a>
+    </div>
+  </div>
+</div>
+
+<div class="awrap hidden" id="ad-loginwrap" style="padding:60px 22px;text-align:center">
+  <h1 style="margin-bottom:8px">Admin login</h1>
+  <p style="color:var(--muted);margin:0 auto 24px;max-width:520px">This area is for PrimeGuard staff only. Log in with your staff account.</p>
+  <form id="ad-loginform" class="card auth-card aform" style="max-width:440px;margin:0 auto;text-align:left">
+    <label>Email<input type="email" id="ad-email" required></label>
+    <label>Password<input type="password" id="ad-pass" required></label>
+    <p class="aerr hidden" id="ad-login-err"></p>
+    <button class="btn btn-gold" type="submit">Log in</button>
+    <button class="btn btn-ghost" type="button" id="ad-google" style="margin-top:10px">Continue with Google</button>
+    <p style="margin-top:10px;text-align:center"><a href="#" id="ad-forgot" style="font-size:13px">Forgot password?</a></p>
+    <p class="aok hidden" id="ad-reset-ok" style="font-size:13px;text-align:center"></p>
+  </form>
+</div>
+
+<div class="awrap hidden" id="ad-dash">
+  <section class="astats">
+    <div class="astat pg-tile" data-pgtile="wo-open" role="button" tabindex="0" title="Open work orders: go to quote requests"><div class="l">Open work orders</div><div class="v" id="as-open">0</div><span class="pg-tile-go" aria-hidden="true">&#8250;</span></div>
+    <div class="astat pg-tile" data-pgtile="wo-active" role="button" tabindex="0" title="Active jobs: go to the board"><div class="l">Active jobs</div><div class="v" id="as-active">0</div><span class="pg-tile-go" aria-hidden="true">&#8250;</span></div>
+    <div class="astat pg-tile" data-pgtile="quotes" role="button" tabindex="0" title="Quotes to review: open the quotes tab"><div class="l">Quotes to review</div><div class="v" id="as-quotes">0</div><span class="pg-tile-go" aria-hidden="true">&#8250;</span></div>
+    <div class="astat pg-tile" data-pgtile="vendors" role="button" tabindex="0" title="Vendors: open the vendors tab"><div class="l">Vendors</div><div class="v" id="as-vendors">0</div><span class="pg-tile-go" aria-hidden="true">&#8250;</span></div>
+    <div class="astat pg-tile" data-pgtile="apps" role="button" tabindex="0" title="App installs: see who has the app"><div class="l">App installs</div><div class="v" id="as-apps">0</div><span class="pg-tile-go" aria-hidden="true">&#8250;</span></div>
+    <div class="astat pg-tile" data-pgtile="push" role="button" tabindex="0" title="Push notifications: see who has them on"><div class="l">Push notifications on</div><div class="v" id="as-pushon">0</div><span class="pg-tile-go" aria-hidden="true">&#8250;</span></div>
+  </section>
+
+  <nav class="atabs">
+    <button class="atab active" data-atab="home">Home</button>
+    <button class="atab" data-atab="work">Work orders</button>
+  </nav>
+
+  
+  <div id="atab-home">
+  <div class="pg-pagehead" id="pghead-home"></div>
+  <section class="asec" style="padding-top:6px">
+    <div class="home-hero">
+      <img class="bg" src="assets/bg-guarantee-crew.jpg" alt="">
+      <div class="shade">
+        <div class="kick">The goal</div>
+        <div class="big">$10,000 <span>a month</span></div>
+        <div class="sub" id="home-goal-sub">Loading your numbers…</div>
+        <div class="bar"><i id="home-goal-bar" style="width:0%"></i></div>
+        <div class="pct" id="home-goal-pct"></div>
+      </div>
+    </div>
+
+    <div class="home-qa">
+      <button class="home-qa-gold" type="button" data-homeact="work">+ Work order</button>
+      <button class="home-qa-ghost" type="button" data-homeact="lead">+ Lead</button>
+      <button class="home-qa-ghost" type="button" data-homeact="task">+ Task</button>
+    </div>
+    <div class="home-card" style="margin-top:12px">
+      <div class="home-kick" id="home-today-kick">Today</div>
+      <h3>What's on for today</h3>
+      <div id="home-today"><p style="color:#7a7668;font-size:.88rem;padding:6px 0">Loading…</p></div>
+    </div>
+    <div class="home-grid">
+      <div class="home-card">
+        <div class="home-kick">Pipeline</div>
+        <h3>Leads by stage</h3>
+        <div style="display:flex;gap:14px;align-items:center">
+          <div id="home-donut"></div>
+          <div id="home-legend" style="flex:1"></div>
+        </div>
+      </div>
+      <div class="home-card">
+        <div class="home-kick">Money</div>
+        <h3>Path to $10K a month</h3>
+        <div id="home-bars"></div>
+      </div>
+    </div>
+    <div class="home-card" style="margin-top:12px">
+      <div class="home-kick">Money at a glance</div>
+      <h3>Money in, crew payouts, margin kept</h3>
+      <div id="home-money"><p style="color:#7a7668;font-size:.88rem;padding:6px 0">Loading…</p></div>
+    </div>
+    <div class="home-card" style="margin-top:12px">
+      <div class="home-kick">Needs you now</div>
+      <div id="home-needs"><p style="color:var(--m-muted);font-size:.88rem;padding:8px 0">Loading…</p></div>
+    </div>
+
+    <div class="home-grid">
+      <div class="home-card">
+        <div class="home-kick">Week ahead</div>
+        <h3>Next 7 days</h3>
+        <div id="home-week"><p style="color:#7a7668;font-size:.88rem;padding:6px 0">Loading…</p></div>
+      </div>
+      <div class="home-card">
+        <div class="home-kick">Crew papers</div>
+        <h3>Who is ready to work</h3>
+        <div id="home-crew"><p style="color:#7a7668;font-size:.88rem;padding:6px 0">Loading…</p></div>
+      </div>
+    </div>
+    <div class="home-grid">
+      <div class="home-card">
+        <div class="home-kick">Money owed</div>
+        <h3>Crew payouts waiting</h3>
+        <div id="home-owed"><p style="color:#7a7668;font-size:.88rem;padding:6px 0">Loading…</p></div>
+      </div>
+      <div class="home-card">
+        <div class="home-kick">Follow-up radar</div>
+        <h3>Going cold</h3>
+        <div id="home-radar"><p style="color:#7a7668;font-size:.88rem;padding:6px 0">Loading…</p></div>
+      </div>
+    </div>
+  </section>
+  </div>
+
+<div id="atab-work" class="hidden">
+  <div class="pg-pagehead" id="pghead-work"></div>
+  <div id="ticketApprovals" style="display:none"></div>
+  <div id="tdTools" class="ta-tools" style="display:none">
+    <div class="pg-list-search"><input type="search" id="pgsearch-tdocs" data-pgsearch="tdocs" placeholder="Search ticket, document number, name, amount, status…" autocomplete="off" aria-label="Search ticket documents"></div>
+    <span class="pg-sort-row" style="margin:0"><label for="ad-td-sort">Sort documents</label><select id="ad-td-sort" class="cust-sort-sel" aria-label="Sort ticket documents"></select></span>
+  </div>
+  <div id="ticketDocsDone" style="display:none"></div>
+  <section class="asec">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px">
+      <h2 id="wo-form-title" style="margin:0">Create work order</h2>
+      <button class="mini" type="button" id="wo-collapse-btn">Collapse</button>
+    </div>
+    <div class="acard" id="wo-form-card">
+      <form id="ad-woform" class="aform">
+        <label>Title<input type="text" id="wo-title" required placeholder="Yard cleanup + plant removal"></label>
+        <div class="row2">
+          <label>Type
+            <select id="wo-kind">
+              <option value="job">Job - accept and do the work</option>
+              <option value="quote_request">Quote request - evaluate first, then quote</option>
+            </select>
+          </label>
+          <label>Category
+            <select id="wo-category">
+              <option value="Lawn care">Lawn care</option>
+              <option value="Tree trimming">Tree trimming</option>
+              <option value="Tree removal">Tree removal</option>
+              <option value="Stump grinding">Stump grinding</option>
+              <option value="Cleanups">Cleanups</option>
+              <option value="Planting">Planting</option>
+              <option value="Pressure washing">Pressure washing</option>
+              <option value="Handyman">Handyman</option>
+            </select>
+          </label>
+        </div>
+        <div class="row2">
+          <label>Area
+            <select id="wo-area" required>
+              <option value="Aventura">Aventura</option>
+              <option value="Bal Harbour">Bal Harbour</option>
+              <option value="Bay Harbor Islands">Bay Harbor Islands</option>
+              <option value="Biscayne Park">Biscayne Park</option>
+              <option value="Coral Gables">Coral Gables</option>
+              <option value="Country Walk">Country Walk</option>
+              <option value="Cutler Bay">Cutler Bay</option>
+              <option value="Deerfield Beach">Deerfield Beach</option>
+              <option value="Doral">Doral</option>
+              <option value="El Portal">El Portal</option>
+              <option value="Florida City">Florida City</option>
+              <option value="Fontainebleau">Fontainebleau</option>
+              <option value="Golden Beach">Golden Beach</option>
+              <option value="Hialeah">Hialeah</option>
+              <option value="Hialeah Gardens">Hialeah Gardens</option>
+              <option value="Homestead">Homestead</option>
+              <option value="Indian Creek">Indian Creek</option>
+              <option value="Kendall">Kendall</option>
+              <option value="Kendall Lakes">Kendall Lakes</option>
+              <option value="Key Biscayne">Key Biscayne</option>
+              <option value="Medley">Medley</option>
+              <option value="Miami">Miami</option>
+              <option value="Miami Beach">Miami Beach</option>
+              <option value="Miami Gardens">Miami Gardens</option>
+              <option value="Miami Lakes">Miami Lakes</option>
+              <option value="Miami Shores">Miami Shores</option>
+              <option value="Miami Springs">Miami Springs</option>
+              <option value="Miramar">Miramar</option>
+              <option value="North Bay Village">North Bay Village</option>
+              <option value="North Miami">North Miami</option>
+              <option value="North Miami Beach">North Miami Beach</option>
+              <option value="Opa-locka">Opa-locka</option>
+              <option value="Palmetto Bay">Palmetto Bay</option>
+              <option value="Pinecrest">Pinecrest</option>
+              <option value="Richmond Heights">Richmond Heights</option>
+              <option value="South Miami">South Miami</option>
+              <option value="Sunny Isles Beach">Sunny Isles Beach</option>
+              <option value="Surfside">Surfside</option>
+              <option value="Sweetwater">Sweetwater</option>
+              <option value="Tamiami">Tamiami</option>
+              <option value="The Hammocks">The Hammocks</option>
+              <option value="Virginia Gardens">Virginia Gardens</option>
+              <option value="West Miami">West Miami</option>
+            </select>
+          </label>
+          <label>Pay<input type="text" id="wo-pay" placeholder="$280 or per job"></label>
+        </div>
+        <label>Property address<input type="text" id="wo-address" placeholder="Street address (powers live arrival tracking)"></label>
+        <label>Details<textarea id="wo-details" rows="3" placeholder="What needs to be done..."></textarea></label>
+        <label>Photos<input type="file" id="wo-photos" accept="image/*" multiple></label>
+        <div class="athumbs" id="wo-preview"></div>
+        <label>Send to
+          <select id="wo-assign">
+            <option value="broadcast">All vendors (broadcast)</option>
+          </select>
+        </label>
+        <p class="aerr hidden" id="wo-error"></p>
+        <p class="aok hidden" id="wo-ok">Work order created. It is live on vendor dashboards now.</p>
+        <button class="btn btn-gold" type="submit" id="wo-submit">Create work order</button>
+        <button class="btn btn-ghost hidden" type="button" id="wo-cancel" style="margin-left:8px">Cancel edit</button>
+        <button class="btn btn-ghost hidden" type="button" id="wo-delete" style="margin-left:8px;border-color:#a33;color:#e88">Delete work order</button>
+      </form>
+    </div>
+  </section>
+
+  <section class="asec">
+    <div class="pg-list-search"><input type="search" id="pgsearch-work" data-pgsearch="work" placeholder="Search title, customer, address, vendor…" autocomplete="off" aria-label="Search work orders"></div>
+    <div id="ad-wo-filters" class="hl-filters"></div>
+    <div class="acard wo-map-card"><div class="wo-map-head"><h3>Live job map</h3><span class="wo-map-btns"><button type="button" class="mini hlq-action hlq-action-ghost" id="woMapSize">Expand</button><button type="button" class="mini hlq-action hlq-action-ghost" id="woMapToggle">Hide map</button><button type="button" class="mini hlq-action hlq-action-ghost" id="woMapFit">Fit all</button></span></div><div id="woMap"></div><p class="wo-map-legend" id="woMapLegend">Gold pin: job property. Pulsing pin: crew on the way, moving live. Lines connect crew to property.</p></div>
+    <div class="acard"><div id="ad-wo-list"></div></div>
+  </section>
+  </div><!-- /atab-work -->
+
+  <!-- Vendor review modal -->
+  <div class="modal-overlay hidden" id="vdModal">
+    <div class="modal sr-modal" role="dialog" aria-modal="true" aria-labelledby="vdTitle">
+      <button type="button" class="pg-backbtn" id="vdBack" aria-label="Back to vendors">&#8249; Back</button>
+      <button class="modal-close" id="vdClose" aria-label="Close">×</button>
+      <div id="vdBody"></div>
+    </div>
+  </div>
+
+  <!-- Work order notes modal -->
+  <div class="modal-overlay hidden" id="woNoteModal">
+    <div class="modal sr-modal" role="dialog" aria-modal="true" aria-labelledby="woNoteTitle">
+      <button type="button" class="pg-backbtn" id="woNoteBack" aria-label="Back to work orders">&#8249; Back</button>
+      <button class="modal-close" id="woNoteClose" aria-label="Close">×</button>
+      <div id="woNoteBody"></div>
+    </div>
+  </div>
+
+  <!-- Hot lead calls & notes modal -->
+  <div class="modal-overlay hidden" id="hlNoteModal">
+    <div class="modal sr-modal" role="dialog" aria-modal="true" aria-labelledby="hlNoteTitle">
+      <button type="button" class="pg-backbtn" id="hlBack" aria-label="Back to hot leads">&#8249; Back</button>
+      <button class="modal-close" id="hlNoteClose" aria-label="Close">×</button>
+      <div id="hlNoteBody"></div>
+    </div>
+  </div>
+
+  <!-- Hot lead add / edit modal -->
+  <div class="modal-overlay hidden" id="hlFormModal">
+    <div class="modal sr-modal" role="dialog" aria-modal="true" aria-labelledby="hlFormTitle">
+      <button class="modal-close" id="hlFormClose" aria-label="Close">×</button>
+      <div id="hlFormBody"></div>
+    </div>
+  </div>
+
+  <!-- Hot lead convert-to-quote-request modal (after the notes/form modals so it stacks on top) -->
+  <div class="modal-overlay hidden" id="hlConvertModal">
+    <div class="modal sr-modal" role="dialog" aria-modal="true" aria-labelledby="hlConvertTitle">
+      <button class="modal-close" id="hlConvertClose" aria-label="Close">×</button>
+      <div id="hlConvertBody"></div>
+    </div>
+  </div>
+
+  <!-- New standalone task modal -->
+  <div class="modal-overlay hidden" id="taskFormModal">
+    <div class="modal sr-modal" role="dialog" aria-modal="true" aria-labelledby="taskFormTitle">
+      <button class="modal-close" id="taskFormClose" aria-label="Close">×</button>
+      <div id="taskFormBody"></div>
+    </div>
+  </div>
+
+  <!-- Shared due-date editor modal (note follow-ups + tasks) -->
+  <div class="modal-overlay hidden" id="taskDateModal">
+    <div class="modal sr-modal" role="dialog" aria-modal="true" aria-labelledby="taskDateTitle">
+      <button class="modal-close" id="taskDateClose" aria-label="Close">×</button>
+      <div id="taskDateBody"></div>
+    </div>
+  </div>
+
+  <!-- Customer add / edit modal -->
+  <div class="modal-overlay hidden" id="custFormModal">
+    <div class="modal sr-modal" role="dialog" aria-modal="true" aria-labelledby="custFormTitle">
+      <button class="modal-close" id="custFormClose" aria-label="Close">×</button>
+      <div id="custFormBody"></div>
+    </div>
+  </div>
+
+  <!-- Customer detail modal (service history, log service, calls & notes) -->
+  <div class="modal-overlay hidden" id="custModal">
+    <div class="modal sr-modal" role="dialog" aria-modal="true" aria-labelledby="custTitle">
+      <button type="button" class="pg-backbtn" id="custBack" aria-label="Back to customers">&#8249; Back</button>
+      <button class="modal-close" id="custClose" aria-label="Close">×</button>
+      <div id="custBody"></div>
+    </div>
+  </div>
+
+  <!-- Customer quote builder modal (vendor quote -> customer quote) -->
+  <div class="modal-overlay hidden" id="cqModal">
+    <div class="modal sr-modal" role="dialog" aria-modal="true" aria-labelledby="cqTitle">
+      <button class="modal-close" id="cqClose" aria-label="Close">×</button>
+      <div id="cqBody"></div>
+    </div>
+  </div>
+
+  <!-- Send-to-vendors preview modal (after the notes/builder modals so it stacks on top) -->
+  <div class="modal-overlay hidden" id="woPrevModal">
+    <div class="modal sr-modal" role="dialog" aria-modal="true" aria-labelledby="woPrevTitle">
+      <button class="modal-close" id="woPrevClose" aria-label="Close">×</button>
+      <div id="woPrevBody"></div>
+    </div>
+  </div>
+
+  <!-- Photo lightbox: work order photos open in-page (Drive pages bounce to a Google sign-in wall) -->
+  <!-- v86: gallery nav (prev/next arrows, position counter); swipe + arrow keys wired in admin.js -->
+  <div class="modal-overlay pg-lightbox hidden" id="pgLightbox" role="dialog" aria-modal="true" aria-label="Photo viewer">
+    <button class="modal-close" id="pgLightboxClose" aria-label="Close">×</button>
+    <button type="button" class="pg-lb-nav pg-lb-prev hidden" id="pgLightboxPrev" data-lbnav="prev" aria-label="Previous photo">&#8249;</button>
+    <img id="pgLightboxImg" alt="Work order photo">
+    <button type="button" class="pg-lb-nav pg-lb-next hidden" id="pgLightboxNext" data-lbnav="next" aria-label="Next photo">&#8250;</button>
+    <div class="pg-lb-count hidden" id="pgLightboxCount" aria-live="polite"></div>
+  </div>
+
+  <!-- App installs / push detail (v83): who exactly the Home tiles count -->
+  <div class="modal-overlay hidden" id="pgPeopleModal">
+    <div class="modal sr-modal" role="dialog" aria-modal="true" aria-labelledby="pgPeopleTitle">
+      <button class="modal-close" id="pgPeopleClose" aria-label="Close">×</button>
+      <div id="pgPeopleBody"></div>
+    </div>
+  </div>
+  <style>
+    /* ---------- Page heads + clickable Home tiles (v83) ----------
+       One Daylight header band at the top of every admin section:
+       gold kicker, serif title, one-line purpose, and live count
+       chips that filter or jump. Warm cream in light, deep ink +
+       gold hairline in dark, Books tokens throughout. */
+    .pg-pagehead { margin:22px 0 4px; padding:18px 20px 14px; border-radius:14px; position:relative; overflow:hidden;
+      background:linear-gradient(180deg,#19191c,#101012); border:1px solid rgba(201,162,75,.22);
+      box-shadow:0 1px 3px rgba(0,0,0,.35), 0 4px 14px rgba(0,0,0,.25); }
+    .pg-pagehead::before { content:""; position:absolute; top:0; left:0; right:0; height:3px;
+      background:linear-gradient(90deg,#c9a227,#f5c542,#c9a227); }
+    .pg-light .pg-pagehead { background:linear-gradient(180deg,#fdf6dd,#fbf8ec); border-color:#e5e2d8;
+      box-shadow:0 1px 3px rgba(20,20,20,.07), 0 4px 14px rgba(20,20,20,.05); }
+    .pg-ph-kick { font-size:.68rem; font-weight:800; letter-spacing:.18em; text-transform:uppercase; color:var(--gold-bright); }
+    .pg-light .pg-ph-kick { color:#8a6d14; }
+    .pg-ph-title { font-family:Georgia,'Times New Roman',serif; font-size:1.65rem; font-weight:700; letter-spacing:-.01em; line-height:1.12; margin-top:3px; color:var(--text); }
+    .pg-light .pg-ph-title { color:#141414; }
+    .pg-ph-tag { color:var(--muted); font-size:.9rem; line-height:1.45; margin-top:4px; max-width:640px; }
+    .pg-light .pg-ph-tag { color:#55534a; }
+    .pg-ph-chips { display:flex; flex-wrap:wrap; gap:8px; margin-top:13px; }
+    .pg-ph-chip { padding:7px 14px; border-radius:999px; border:1px solid rgba(255,255,255,.16); background:rgba(255,255,255,.04);
+      color:var(--text); font-size:.8rem; font-weight:700; font-family:inherit; cursor:pointer; transition:all .18s ease; }
+    .pg-ph-chip .cnt { color:var(--faint); font-weight:400; }
+    .pg-ph-chip:hover { border-color:var(--gold); box-shadow:0 0 0 3px rgba(201,162,75,.20); }
+    .pg-ph-chip:active { transform:scale(.97); }
+    .pg-ph-chip.active { border-color:var(--gold); color:var(--gold-bright); background:rgba(201,162,75,.14); }
+    .pg-light .pg-ph-chip { background:#ffffff; border-color:#d8d2c0; color:#1b1b1b; }
+    .pg-light .pg-ph-chip.active { background:#1b1b1b; border-color:#1b1b1b; color:#ffffff; }
+    .pg-light .pg-ph-chip.active .cnt { color:#e8bd4e; }
+    /* Home stat tiles become doors (v83) */
+    .pg-tile { position:relative; cursor:pointer; transition:all .18s ease; }
+    .pg-tile:hover { border-color:var(--gold); box-shadow:0 0 0 3px rgba(201,162,75,.20), 0 8px 22px rgba(201,162,75,.28); transform:translateY(-1px); }
+    .pg-tile:active { transform:scale(.985); }
+    .pg-tile:focus-visible { outline:2px solid var(--gold); outline-offset:2px; }
+    .pg-tile-go { position:absolute; top:10px; right:14px; font-size:1.15rem; line-height:1; color:var(--gold); opacity:.55; font-weight:700; }
+    .pg-tile:hover .pg-tile-go { opacity:1; }
+    /* People detail rows (installs / push modal) */
+    .pg-pp-row { display:flex; align-items:center; gap:12px; padding:11px 2px; border-bottom:1px solid rgba(255,255,255,.06); font-size:.92rem; }
+    .pg-pp-row:last-child { border-bottom:none; }
+    .pg-light .pg-pp-row { border-bottom-color:#f2f0e8; }
+    .pg-pp-row .grow { flex:1; min-width:0; }
+    .pg-pp-row small { color:var(--faint); display:block; font-size:.78rem; }
+    .pg-pp-flag { font-size:.72rem; font-weight:800; letter-spacing:.05em; text-transform:uppercase; border-radius:999px; padding:4px 10px; white-space:nowrap; }
+    .pg-pp-flag.on { background:rgba(140,220,150,.14); color:#a9e6b2; }
+    .pg-pp-flag.off { background:rgba(255,255,255,.05); color:var(--faint); }
+    .pg-light .pg-pp-flag.on { background:#d9f2e3; color:#1e6b34; }
+    .pg-light .pg-pp-flag.off { background:#f1eee4; color:#71767a; }
+    @media (max-width:640px){ .pg-ph-title{font-size:1.4rem} .pg-pagehead{padding:15px 16px 12px} }
+  </style>
+
+  <!-- Recurring Plans (v114, Natasha via Ava, 2026-11-25): recurring work
+       lives on its own tab so it never gets buried under one-time quote
+       requests. Rows are built by admin.js from plan work orders
+       (cadence / planAnchor) plus signed recurring customer quotes. -->
+  <!-- List search bars (v123): one per list tab, styled after the
+       vendor browser's .pgvb-search pill. The inputs are static;
+       admin.js filters the already-loaded rows in memory on input. -->
+  <style>
+  .pg-list-search{display:flex;align-items:center;border:1px solid var(--line);border-radius:999px;padding:0 16px;background:rgba(255,255,255,.04);margin:0 0 14px}
+  .pg-list-search:focus-within{border-color:var(--gold);box-shadow:0 0 0 3px rgba(201,162,75,.18)}
+  .pg-list-search input{flex:1;min-width:0;border:0;background:transparent;color:var(--text);font:inherit;font-size:.92rem;padding:10px 0;outline:none}
+  :root.pg-light .pg-list-search{background:#ffffff;border-color:#d8d4c8}
+  :root.pg-light .pg-list-search input{color:#1b1b1b}
+  </style>
+  <div id="atab-recurring" class="hidden">
+  <div class="pg-pagehead" id="pghead-recurring"></div>
+  <section class="asec">
+    <p style="color:var(--muted);margin:-6px 0 14px">Every recurring customer in one place: the plan and frequency, the next visit, the crew assigned, the pay, and whether the last visit is done. One-time quote requests stay on Work Orders and Quotes to Review.</p>
+    <div class="pg-list-search"><input type="search" id="pgsearch-recurring" data-pgsearch="recurring" placeholder="Search customer, service, crew…" autocomplete="off" aria-label="Search recurring plans"></div>
+    <div class="acard" id="ad-recurring-add" style="margin-bottom:14px"><p style="color:var(--faint)">Loading…</p></div>
+    <div class="acard"><div id="ad-recurring-list"><p style="color:var(--faint)">Loading…</p></div></div>
+  </section>
+  </div>
+
+  <div id="atab-hotleads" class="hidden">
+  <div class="pg-pagehead" id="pghead-hotleads"></div>
+  <section class="asec">
+    <div style="display:flex;align-items:center;justify-content:flex-end;gap:12px;margin-bottom:14px">
+      <button class="btn btn-gold btn-sm" type="button" id="hl-add">Add lead</button>
+    </div>
+    <div class="pg-list-search"><input type="search" id="pgsearch-hotleads" data-pgsearch="hotleads" placeholder="Search name, address, phone, service…" autocomplete="off" aria-label="Search hot leads"></div>
+    <div id="ad-hl-filters" class="hl-filters"></div>
+    <div class="acard"><div id="ad-hl-list"><p style="color:var(--faint)">Loading…</p></div></div>
+  </section>
+  </div>
+
+  <!-- Quotes lists (v94): Option B compact rows with in-place detail cards. -->
+  <style>
+  .q94-item { border-bottom:1px solid var(--line-soft,#e5e2d8); }
+  .q94-item:last-child { border-bottom:none; }
+  .q94-head { appearance:none; width:100%; min-width:0; display:flex; align-items:center; gap:10px; padding:12px 2px; border:0; background:transparent; color:var(--text); font:inherit; text-align:left; cursor:pointer; }
+  .q94-head:focus-visible { outline:2px solid var(--gold); outline-offset:2px; border-radius:8px; }
+  .q94-price { flex:0 0 auto; font-family:Sora,Inter,system-ui,sans-serif; font-size:1.12rem; font-weight:800; line-height:1.05; white-space:nowrap; color:var(--text); font-variant-numeric:tabular-nums; }
+  .q94-main { flex:1 1 auto; min-width:0; }
+  .q94-name, .q94-scope { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .q94-name { font-size:.9rem; font-weight:700; line-height:1.25; }
+  .q94-scope { margin-top:2px; font-size:.78rem; line-height:1.3; color:var(--faint); }
+  .q94-status { flex:0 1 auto; min-width:0; max-width:36%; }
+  .q94-status .pill { display:block; max-width:100%; padding-left:8px; padding-right:8px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .q94-chev { flex:0 0 auto; font-size:1.25rem; line-height:1; font-weight:700; color:var(--gold-bright); transition:transform .15s ease; }
+  .q94-item.open .q94-chev { transform:rotate(90deg); }
+  .q94-detail { padding:2px 2px 16px; border-top:1px solid var(--line-soft,#e5e2d8); }
+  .q94-detail-top { display:flex; flex-wrap:wrap; gap:6px; margin:10px 0 2px; }
+  .q94-label { margin-top:12px; font-size:.7rem; font-weight:800; letter-spacing:.1em; text-transform:uppercase; color:var(--gold-bright); }
+  .q94-full { margin-top:4px; font-size:.92rem; line-height:1.55; overflow-wrap:anywhere; }
+  .q94-meta { margin-top:10px; font-size:.82rem; line-height:1.45; color:var(--muted); overflow-wrap:anywhere; }
+  .q94-actions { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:14px; padding-top:12px; border-top:1px solid var(--line-soft,#e5e2d8); }
+  .q94-actions .mini { flex:1 1 128px; }
+  .q94-actions .q94-build { flex-grow:1.4; }
+  .q94-built, .q94-status-text { flex:1 1 150px; align-self:center; font-size:.84rem; font-weight:700; }
+  .q94-built { color:#57a773; }
+  .q94-status-text { color:var(--muted); }
+  .q94-detail .q-office-info { margin-top:4px; }
+  @media (max-width:430px) {
+    .q94-head { gap:8px; padding:11px 0; }
+    .q94-price { font-size:1.05rem; }
+    .q94-status { max-width:34%; }
+    .q94-actions .mini { flex-basis:120px; }
+  }
+  </style>
+  <div id="atab-quotes" class="hidden">
+  <div class="pg-pagehead" id="pghead-quotes"></div>
+  <section class="asec">
+    <div class="pg-list-search"><input type="search" id="pgsearch-quotes" data-pgsearch="quotes" placeholder="Search vendor, phone, notes…" autocomplete="off" aria-label="Search quotes to review"></div>
+    <div class="acard"><div id="ad-quote-list"></div></div>
+  </section>
+  <section class="asec">
+    <h2>Awaiting signature</h2>
+    <div class="pg-list-search"><input type="search" id="pgsearch-awaiting" data-pgsearch="awaiting" placeholder="Search customer, email, service…" autocomplete="off" aria-label="Search awaiting signature quotes"></div>
+    <div class="acard"><div id="ad-cq-pending-list"><p style="color:var(--faint)">Loading…</p></div></div>
+  </section>
+  </div>
+
+  <div id="atab-contracts" class="hidden">
+  <div class="pg-pagehead" id="pghead-contracts"></div>
+  <section class="asec">
+    <p style="color:var(--muted);margin:-6px 0 14px">Every signed agreement lives here. Open one to jump to the customer's full record in the CRM.</p>
+    <div class="pg-list-search"><input type="search" id="pgsearch-contracts" data-pgsearch="contracts" placeholder="Search customer, email, service…" autocomplete="off" aria-label="Search contracts"></div>
+    <div class="acard"><div id="ad-contracts-list"><p style="color:var(--faint)">Loading\u2026</p></div></div>
+  </section>
+  </div>
+
+  <div id="atab-referrals" class="hidden">
+  <section class="asec">
+    <h2>Referral codes</h2>
+    <div class="pg-list-search"><input type="search" id="pgsearch-referrals" data-pgsearch="referrals" placeholder="Search code, name, email…" autocomplete="off" aria-label="Search referral codes"></div>
+    <div class="acard"><div id="ad-ref-list"><p style="color:var(--faint)">Loading…</p></div></div>
+  </section>
+  </div>
+
+  <div id="atab-vendors" class="hidden">
+  <div class="pg-pagehead" id="pghead-vendors"></div>
+  <section class="asec">
+    <div class="pg-list-search"><input type="search" id="pgsearch-vendors" data-pgsearch="vendors" placeholder="Search name, business, area, service…" autocomplete="off" aria-label="Search vendors"></div>
+    <div class="acard"><div id="ad-vendor-list"></div></div>
+  </section>
+  <section class="asec hidden" id="ad-vendor-archived-sec">
+    <h2>Archived vendors</h2>
+    <div class="acard">
+      <button type="button" class="btn btn-ghost btn-sm" id="ad-vendor-archived-toggle">Archived (0)</button>
+      <div id="ad-vendor-archived-list" class="hidden" style="margin-top:12px"></div>
+    </div>
+  </section>
+  </div>
+
+  <!-- Vendor Progress (v90): view B progress list + view C vendor file.
+       Styles ride here so the build touches only admin.html + admin.js. -->
+  <style>
+  .vp-row{display:flex;gap:12px;align-items:flex-start;padding:12px 2px;border-bottom:1px solid var(--line-soft,rgba(127,127,127,.14))}
+  .vp-row:last-child{border-bottom:none}
+  .vp-main{flex:1;min-width:0}
+  .vp-name{background:none;border:0;padding:0;font:inherit;font-weight:700;font-size:.95rem;color:var(--text);cursor:pointer;text-align:left}
+  .vp-name:hover{color:var(--gold-bright)}
+  .vp-pills{margin-top:6px;line-height:1.9}
+  .vp-na{background:rgba(127,127,127,.14);color:var(--muted)}
+  .vp-bar-row{display:flex;align-items:center;gap:10px;margin-top:8px;flex-wrap:wrap}
+  .vp-bar{display:inline-block;width:170px;max-width:55vw;height:10px;border-radius:999px;background:rgba(127,127,127,.18);overflow:hidden;vertical-align:middle}
+  .vp-bar i{display:block;height:100%;background:linear-gradient(90deg,#ffd968,#d9ab2b);border-radius:999px}
+  .vp-pct{font-size:.8rem;font-weight:700;color:var(--gold-bright)}
+  .vp-sub{font-size:.8rem;color:var(--muted);margin-top:6px}
+  .vp-act{flex-shrink:0;text-align:right}
+  .vp-fu{margin:4px 0 12px;padding:12px;border:1px solid var(--line-soft,rgba(127,127,127,.14));border-radius:12px;background:var(--bg-2,rgba(127,127,127,.05))}
+  .vp-fu-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:5px 0}
+  .vp-fu-lab{width:74px;flex-shrink:0;font-size:.78rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+  .vp-fu input{font:inherit;font-size:.88rem;padding:6px 9px;border:1px solid var(--line,#ddd);border-radius:8px;background:var(--card,#fff);color:var(--text)}
+  .vp-fu-text{flex:1;min-width:180px}
+  .vp-fumsg{margin:6px 0 0;font-size:.82rem;min-height:1em}
+  .vp-check{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid var(--line-soft,rgba(127,127,127,.14));font-size:.9rem}
+  .vp-check:last-child{border-bottom:none}
+  .vp-tl{display:flex;gap:12px;padding:8px 0;border-bottom:1px solid var(--line-soft,rgba(127,127,127,.14));font-size:.88rem}
+  .vp-tl:last-child{border-bottom:none}
+  .vp-tl-d{width:64px;flex-shrink:0;font-weight:700;color:var(--gold-bright);font-size:.8rem}
+  .wop{margin:2px 0}
+  .wop-track{height:8px;border-radius:999px;background:rgba(127,127,127,.18);overflow:hidden}
+  .wop-track i{display:block;height:100%;background:linear-gradient(90deg,#ffd968,#d9ab2b)}
+  .wop-track.wop-dead i{background:#b03a2e}
+  .wop-cells{display:flex;justify-content:space-between;margin-top:8px;gap:4px}
+  .wop-cell{flex:1;text-align:center;color:var(--faint)}
+  .wop-cell .wop-dot{display:block;width:11px;height:11px;margin:0 auto 4px;border-radius:50%;border:2px solid var(--faint);background:transparent;box-sizing:border-box}
+  .wop-cell.on{color:var(--text)}
+  .wop-cell.on .wop-dot{background:#d9ab2b;border-color:#d9ab2b}
+  .wop-cell.cur{color:var(--gold-bright);font-weight:700}
+  .wop-cell.cur .wop-dot{background:#d9ab2b;border-color:#d9ab2b;box-shadow:0 0 0 4px rgba(201,162,75,.30)}
+  .wop-lab{display:block;font-size:.72rem}
+  .wop-ts{display:block;font-size:.68rem;color:var(--muted);font-weight:400}
+  .wop-cur{margin-top:8px;font-size:.84rem;color:var(--muted)}
+  .wop-mini{margin-top:8px}
+  .wop-mini-lab{font-size:.76rem;color:var(--muted);margin-top:4px}
+  </style>
+  <div id="atab-vprogress" class="hidden">
+  <div class="pg-pagehead" id="pghead-vprogress"></div>
+  <section class="asec">
+    <div id="ad-vp-listwrap">
+      <div class="pg-list-search"><input type="search" id="pgsearch-vprogress" data-pgsearch="vprogress" placeholder="Search name, business, area, service…" autocomplete="off" aria-label="Search vendor progress"></div>
+      <div class="acard"><div id="ad-vp-list"><p style="color:var(--faint)">Loading…</p></div></div>
+    </div>
+    <div id="ad-vp-filewrap" class="hidden">
+      <button class="mini" type="button" id="ad-vp-back">&#8249; Back to all vendors</button>
+      <div id="ad-vp-file" style="margin-top:12px"></div>
+    </div>
+  </section>
+  </div>
+
+  <div id="atab-followups" class="hidden">
+  <div class="pg-pagehead" id="pghead-followups"></div>
+  <section class="asec" style="padding-bottom:60px">
+    <div style="display:flex;align-items:center;justify-content:flex-end;gap:12px;margin-bottom:14px">
+      <button class="btn btn-gold btn-sm" type="button" id="tk-add">New task</button>
+    </div>
+    <div id="ad-task-stats"></div>
+    <div class="pg-list-search"><input type="search" id="pgsearch-tasks" data-pgsearch="tasks" placeholder="Search task, name, assignee…" autocomplete="off" aria-label="Search tasks"></div>
+    <div class="acard">
+      <p class="sub">Follow-ups from vendor calls, notes, and work orders, plus standalone tasks. Overdue first, then due today, then upcoming.</p>
+      <div id="ad-fu-list"><p style="color:var(--faint)">Loading…</p></div>
+    </div>
+  </section>
+  </div>
+
+  <div id="atab-customers" class="hidden">
+  <div class="pg-pagehead" id="pghead-customers"></div>
+  <section class="asec">
+    <div id="ad-cust-stats"></div>
+    <div style="display:flex;align-items:center;justify-content:flex-end;gap:12px;margin-bottom:14px">
+      <button class="btn btn-gold btn-sm" type="button" id="cust-add">Add customer</button>
+    </div>
+    <div class="pg-list-search"><input type="search" id="pgsearch-customers" data-pgsearch="customers" placeholder="Search name, phone, email, address…" autocomplete="off" aria-label="Search customers"></div>
+    <div id="ad-cust-filters" class="hl-filters"></div>
+    <div class="acard"><div id="ad-cust-list"><p style="color:var(--faint)">Loading…</p></div></div>
+  </section>
+  </div>
+
+  <!-- Customers filter slide-over (populated/wired by admin.js) -->
+  <div id="custFilterBackdrop"></div>
+  <aside id="custFilterPanel" aria-label="Filter customers">
+    <div class="cfp-head">
+      <h3>Filter customers</h3>
+      <button type="button" class="cfp-x" id="custFilterClose" aria-label="Close filters">&times;</button>
+    </div>
+    <div class="cfp-body">
+      <div class="cfp-sec">
+        <h4>Quick view</h4>
+        <label class="cfp-row"><input type="radio" name="cust-quick" value="all" checked> <span class="cfp-lbl">All customers</span> <span class="cfp-cnt" data-custqcnt="all"></span></label>
+        <label class="cfp-row"><input type="radio" name="cust-quick" value="winback"> <span class="cfp-lbl">Win-back</span> <span class="cfp-cnt" data-custqcnt="winback"></span></label>
+        <label class="cfp-row"><input type="radio" name="cust-quick" value="annual"> <span class="cfp-lbl">Annual contract ready</span> <span class="cfp-cnt" data-custqcnt="annual"></span></label>
+        <label class="cfp-row"><input type="radio" name="cust-quick" value="never"> <span class="cfp-lbl">Never serviced</span> <span class="cfp-cnt" data-custqcnt="never"></span></label>
+        <label class="cfp-row"><input type="radio" name="cust-quick" value="nojobs"> <span class="cfp-lbl">No jobs yet</span> <span class="cfp-cnt" data-custqcnt="nojobs"></span></label>
+      </div>
+      <div class="cfp-sec">
+        <h4>Source</h4>
+        <div id="cust-src-list"></div>
+      </div>
+      <div class="cfp-sec">
+        <h4>Last service</h4>
+        <label class="cfp-row"><input type="radio" name="cust-lastsvc" value="any" checked> <span class="cfp-lbl">Any time</span></label>
+        <label class="cfp-row"><input type="radio" name="cust-lastsvc" value="w30"> <span class="cfp-lbl">Within 30 days</span></label>
+        <label class="cfp-row"><input type="radio" name="cust-lastsvc" value="d31_60"> <span class="cfp-lbl">31–60 days ago</span></label>
+        <label class="cfp-row"><input type="radio" name="cust-lastsvc" value="d60plus"> <span class="cfp-lbl">60+ days ago</span></label>
+        <label class="cfp-row"><input type="radio" name="cust-lastsvc" value="never"> <span class="cfp-lbl">Never</span></label>
+      </div>
+      <div class="cfp-sec">
+        <h4>Jobs</h4>
+        <label class="cfp-row"><input type="radio" name="cust-jobsf" value="any" checked> <span class="cfp-lbl">Any</span></label>
+        <label class="cfp-row"><input type="radio" name="cust-jobsf" value="0"> <span class="cfp-lbl">0 jobs</span></label>
+        <label class="cfp-row"><input type="radio" name="cust-jobsf" value="1"> <span class="cfp-lbl">1 job</span></label>
+        <label class="cfp-row"><input type="radio" name="cust-jobsf" value="2plus"> <span class="cfp-lbl">Repeat (2+)</span></label>
+      </div>
+      <div class="cfp-sec">
+        <h4>Annual contract</h4>
+        <label class="cfp-row"><input type="radio" name="cust-annualf" value="any" checked> <span class="cfp-lbl">Any</span></label>
+        <label class="cfp-row"><input type="radio" name="cust-annualf" value="none"> <span class="cfp-lbl">None</span></label>
+        <label class="cfp-row"><input type="radio" name="cust-annualf" value="offered"> <span class="cfp-lbl">Offered</span></label>
+        <label class="cfp-row"><input type="radio" name="cust-annualf" value="signed"> <span class="cfp-lbl">Signed</span></label>
+      </div>
+    </div>
+    <div class="cfp-foot">
+      <button type="button" class="btn btn-ghost btn-sm" id="custFilterClear">Clear all</button>
+      <button type="button" class="btn btn-gold btn-sm" id="custFilterDone">Done</button>
+    </div>
+  </aside>
+
+  <!-- Conversations tab (v141, Dec 13 2026): Messenger threads mirrored
+       into the Firestore conversations collection by
+       primeguard-conversations/sync-conversations.mjs. Cards are
+       collapsible (Edwin's rule). Replies typed here are only QUEUED to
+       conversation_outbox; Alfred sends and verifies them separately,
+       nothing goes out to Messenger from this tab. Styles ride here so
+       the build touches only admin.html + admin.js. -->
+  <style>
+  .cv-card{margin-bottom:12px;padding:0;overflow:hidden}
+  .cv-head{display:flex;align-items:center;gap:8px;width:100%;text-align:left;background:none;border:0;cursor:pointer;padding:14px 16px 6px;font:inherit;color:inherit;flex-wrap:wrap}
+  .cv-name{font-weight:700;font-size:16px}
+  .cv-chip{font-size:11px;font-weight:600;padding:2px 8px;border-radius:999px;background:#efe9d8;color:#6b6455;text-transform:capitalize}
+  .cv-chip-wait{background:#c0392b;color:#fff}
+  .cv-chip-guard{background:#7d3c98;color:#fff}
+  .cv-chip-done{background:#2e7d32;color:#fff}
+  .cv-when{margin-left:auto;font-size:12px;color:var(--faint);white-space:nowrap}
+  .cv-chev{font-size:12px;color:var(--faint)}
+  .cv-preview{margin:0;padding:0 16px 14px;color:#4c473c;font-size:14px}
+  .cv-body{border-top:1px solid #e7e1cf;padding:14px 16px}
+  .cv-panel{background:#faf7ec;border:1px solid #e7e1cf;border-radius:10px;padding:10px 12px;margin-bottom:12px;font-size:13px}
+  .cv-panel h4{margin:0 0 6px;font-size:13px}
+  .cv-panel p{margin:2px 0}
+  .cv-msgs{max-height:380px;overflow:auto;display:flex;flex-direction:column;gap:8px;margin-bottom:12px}
+  .cv-msg{max-width:85%;padding:8px 11px;border-radius:12px;font-size:14px;white-space:pre-wrap;word-break:break-word}
+  .cv-msg.in{align-self:flex-start;background:#f1eddd}
+  .cv-msg.out{align-self:flex-end;background:#e8f0e4}
+  .cv-msg .cv-meta{display:block;font-size:11px;color:var(--faint);margin-bottom:3px}
+  .cv-reply{width:100%;box-sizing:border-box;min-height:64px;padding:9px;border:1px solid #d8d2bd;border-radius:10px;font:inherit;font-size:14px}
+  .cv-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center}
+  .cv-note{font-size:12px;color:var(--faint)}
+  .cv-controls{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+  .cv-controls select,.cv-controls input[type="search"]{padding:7px 9px;border:1px solid #d8d2bd;border-radius:8px;font:inherit;font-size:13px;background:#fff}
+  </style>
+  <div id="atab-conversations" class="hidden">
+  <div class="pg-pagehead" id="pghead-conversations"></div>
+  <section class="asec">
+    <h2>Conversations</h2>
+    <p style="color:var(--faint);margin-top:0">Messenger threads in one place. Waiting threads sit on top, longest waiting first. Replies saved here are queued for Alfred to send and verify; nothing goes out from this tab directly.</p>
+    <div class="cv-controls">
+      <label style="font-size:13px;color:var(--faint)">Sort
+        <select id="cv-sort">
+          <option value="waiting">Waiting first, longest waiting on top</option>
+          <option value="newest">Newest activity</option>
+          <option value="channel">Channel</option>
+          <option value="type">Person type</option>
+        </select>
+      </label>
+      <input type="search" id="cv-search" placeholder="Search name, listing, message…" autocomplete="off" aria-label="Search conversations">
+      <span class="cv-note" id="cv-count"></span>
+    </div>
+    <div id="ad-cv-list"><p style="color:var(--faint)">Loading…</p></div>
+  </section>
+  </div>
+
+  <div id="atab-calendar" class="hidden">
+  <div class="pg-pagehead" id="pghead-calendar"></div>
+  <section class="asec" style="padding-bottom:60px">
+    <div class="acard">
+      <div class="cal2-head">
+        <button type="button" class="btn btn-ghost btn-sm" id="cal2-today">Today</button>
+        <button type="button" class="cal2-nav" id="cal2-prev" aria-label="Previous month">&#8249;</button>
+        <button type="button" class="cal2-nav" id="cal2-next" aria-label="Next month">&#8250;</button>
+        <h3 id="cal2-title" style="margin:0">Calendar</h3>
+        <button type="button" class="btn btn-ghost btn-sm" id="cal2-refresh">Refresh</button>
+        <button type="button" class="btn btn-gold btn-sm" id="cal2-add">+ Add appointment</button>
+      </div>
+      <p class="sub" id="cal2-status" style="margin:8px 0">Tap a day to see its hours. Tap an hour to add an appointment at that time. Everything saves to the real PrimeGuard Google calendar, so it also shows in the Google Calendar app.</p>
+      <div id="cal2-banner" class="cal2-banner hidden"></div>
+      <div class="cal2-viewbar">
+        <button type="button" class="btn btn-ghost btn-sm cal2-viewbtn active" id="cal2-view-month">Month</button>
+        <button type="button" class="btn btn-ghost btn-sm cal2-viewbtn" id="cal2-view-week">Week</button>
+        <button type="button" class="btn btn-ghost btn-sm cal2-viewbtn" id="cal2-view-agenda">Up next</button>
+      </div>
+      <div id="cal2-wrap">
+        <div id="cal2-gridwrap">
+          <div class="cal2-dow"><span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span></div>
+          <div id="cal2-grid" class="cal2-grid"></div>
+          <div class="cal2-legend">
+            <span><i style="background:#188038"></i>Lawn care</span>
+            <span><i style="background:#039be5"></i>Pressure washing</span>
+            <span><i style="background:#f4511e"></i>Home maintenance</span>
+            <span><i style="background:#f6bf26"></i>Junk removal</span>
+            <span><i style="background:#8e24aa"></i>Walkthrough / evaluation</span>
+            <span><i style="background:#616161"></i>Meeting / other</span>
+          </div>
+        </div>
+        <div id="cal2-weekwrap"><div id="cal2-week"></div></div>
+      </div>
+      <div id="cal2-daylist"></div>
+      <div id="cal2-agenda-block">
+        <button type="button" class="cal2-agenda-head" id="cal2-agenda-toggle"><h4>Up next</h4><span class="sub" id="cal2-agenda-count"></span><span id="cal2-agenda-chev" style="margin-left:auto">&#9656;</span></button>
+        <div id="cal2-agenda-body" class="hidden"><div id="cal2-agenda"></div></div>
+      </div>
+    </div>
+  </section>
+  </div>
+
+  <div id="cal2Modal" class="cal2-modal hidden">
+    <div class="cal2-modal-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
+        <h3 id="cal2-m-title" style="margin:0">New appointment</h3>
+        <button type="button" class="btn btn-ghost btn-sm" id="cal2-m-close">Close</button>
+      </div>
+      <form id="cal2-form" class="aform" style="margin-top:12px">
+        <label>Customer / title
+          <input type="text" id="cal2-f-title" required placeholder="e.g. Garcia, lawn service">
+        </label>
+        <label>Service type (sets the color)
+          <select id="cal2-f-type">
+            <option value="10" selected>&#128994; Lawn care (green)</option>
+            <option value="7">&#128309; Pressure washing (blue)</option>
+            <option value="6">&#128992; Home maintenance (orange)</option>
+            <option value="5">&#128993; Junk removal (yellow)</option>
+            <option value="3">&#128995; Walkthrough / evaluation (purple)</option>
+            <option value="8">&#9899; Meeting / other (gray)</option>
+          </select>
+        </label>
+        <label>Date
+          <input type="date" id="cal2-f-date" required>
+        </label>
+        <label>Start time
+          <input type="time" id="cal2-f-start" required value="09:00">
+        </label>
+        <label>End time
+          <input type="time" id="cal2-f-end" required value="10:00">
+        </label>
+        <label>Address
+          <input type="text" id="cal2-f-addr" placeholder="Street, city">
+        </label>
+        <label>Guests (emails, comma separated; Google sends the invites)
+          <input type="text" id="cal2-f-guests" inputmode="email" placeholder="name@email.com, other@email.com">
+        </label>
+        <label>Notes
+          <textarea id="cal2-f-notes" rows="2" placeholder="Gate code, customer phone, job details"></textarea>
+        </label>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:6px">
+          <button type="submit" class="btn btn-gold" id="cal2-f-save">Save appointment</button>
+          <button type="button" class="btn btn-ghost hidden" id="cal2-f-delete">Delete</button>
+        </div>
+        <p id="cal2-f-msg" class="sub" style="margin-top:10px"></p>
+      </form>
+    </div>
+  </div>
+
+  <div id="cal2Detail" class="cal2-modal hidden">
+    <div class="cal2-modal-card">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px">
+        <h3 id="cal2-d-title" style="margin:0">Appointment</h3>
+        <button type="button" class="btn btn-ghost btn-sm" id="cal2-d-close">&times; Close</button>
+      </div>
+      <p id="cal2-d-when" style="margin:10px 0 2px;font-weight:600"></p>
+      <p id="cal2-d-where" class="sub" style="margin:2px 0"></p>
+      <p id="cal2-d-guests" class="sub" style="margin:2px 0"></p>
+      <p id="cal2-d-notes" style="margin:8px 0;white-space:pre-wrap"></p>
+      <p id="cal2-d-recur" class="sub hidden" style="margin:8px 0">This is a repeating event. To change or delete it, open the Google Calendar app so the whole series stays in sync.</p>
+      <div id="cal2-d-link" style="margin:10px 0"></div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:8px">
+        <button type="button" class="btn btn-gold" id="cal2-d-edit">Edit</button>
+        <button type="button" class="btn btn-ghost" id="cal2-d-delete">Delete</button>
+      </div>
+      <p id="cal2-d-msg" class="sub" style="margin-top:10px"></p>
+    </div>
+  </div>
+  <style>
+    .cal2-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+    .cal2-head h3{font-size:20px;margin-right:auto}
+    .cal2-nav{background:none;border:1px solid rgba(140,140,140,.45);color:inherit;border-radius:8px;width:34px;height:34px;font-size:20px;line-height:1;cursor:pointer}
+    .cal2-dow{display:grid;grid-template-columns:repeat(7,1fr);margin-top:12px;font-size:12px;text-transform:uppercase;letter-spacing:.06em;opacity:.75}
+    .cal2-dow span{padding:6px 8px}
+    .cal2-grid{display:grid;grid-template-columns:repeat(7,1fr);border-top:1px solid rgba(140,140,140,.35);border-left:1px solid rgba(140,140,140,.35)}
+    .cal2-cell{min-height:104px;border-right:1px solid rgba(140,140,140,.35);border-bottom:1px solid rgba(140,140,140,.35);padding:5px 6px;cursor:pointer;overflow:hidden}
+    .cal2-cell:hover{background:rgba(201,162,39,.08)}
+    .cal2-cell.dim{opacity:.42}
+    .cal2-dnum{font-size:13px;font-weight:600;width:24px;height:24px;display:inline-flex;align-items:center;justify-content:center;border-radius:50%}
+    .cal2-cell.today .cal2-dnum{background:#c9a227;color:#141417}
+    .cal2-ev{display:block;margin-top:4px;padding:2px 6px;border-radius:6px;font-size:11.5px;line-height:1.35;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+    .cal2-more{font-size:11px;opacity:.75;margin-top:3px}
+    .cal2-legend{display:flex;gap:14px;flex-wrap:wrap;margin-top:12px;font-size:12.5px}
+    .cal2-legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px}
+    .cal2-dayitem{display:flex;justify-content:space-between;gap:10px;padding:8px 10px;border:1px solid rgba(140,140,140,.35);border-radius:10px;margin-top:8px;cursor:pointer;background:none;width:100%;text-align:left;color:inherit;font:inherit}
+    .cal2-modal{position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:flex-start;justify-content:center;padding:24px 14px;z-index:1200;overflow:auto}
+    .cal2-modal.hidden{display:none}
+    .cal2-modal-card{background:#1d1d20;color:#f2f2f2;border-radius:16px;max-width:520px;width:100%;padding:20px;border:1px solid rgba(201,162,39,.35)}
+    .pg-light .cal2-modal-card{background:#ffffff;color:#1b1b1b}
+    @media (max-width:640px){.cal2-cell{min-height:78px;padding:4px}.cal2-ev{font-size:10.5px}}
+    .cal2-banner{margin:10px 0;padding:10px 12px;border-radius:10px;font-size:14px;border:1px solid rgba(140,140,140,.35)}
+    .cal2-banner.hidden{display:none}
+    .cal2-banner.loading{border-color:rgba(201,162,39,.55);background:rgba(201,162,39,.10)}
+    .cal2-banner.error{border-color:rgba(214,69,69,.65);background:rgba(214,69,69,.10);display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+    .cal2-viewbar{display:flex;gap:8px;align-items:center;margin:10px 0 2px;flex-wrap:wrap}
+    .cal2-viewbtn.active{border-color:#c9a227;color:#c9a227}
+    .cal2-cell.sel{outline:2px solid #c9a227;outline-offset:-2px}
+    #cal2-weekwrap{display:none}
+    #cal2-wrap.view-week #cal2-gridwrap{display:none}
+    #cal2-wrap.view-week #cal2-weekwrap{display:block}
+    .cal2-hourrow{display:flex;gap:10px;align-items:stretch;border-top:1px solid rgba(140,140,140,.25);padding:6px 4px;cursor:pointer}
+    .cal2-hourrow:hover{background:rgba(201,162,39,.07)}
+    .cal2-hourlab{flex:0 0 62px;font-size:12.5px;font-weight:600;opacity:.85;padding-top:8px;text-align:right}
+    .cal2-hourslot{flex:1;min-width:0}
+    .cal2-hourhint{font-size:12px;opacity:.45;padding:8px 2px}
+    .cal2-agenda-head{display:flex;align-items:center;gap:8px;width:100%;background:none;border:0;border-top:1px solid rgba(140,140,140,.35);margin-top:18px;padding:12px 2px 4px;cursor:pointer;color:inherit;font:inherit;text-align:left}
+    .cal2-agenda-head h4{margin:0}
+    .cal2-weekgrid{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;margin-top:10px}
+    .cal2-wcol{border:1px solid rgba(140,140,140,.35);border-radius:12px;padding:8px;min-height:120px}
+    .cal2-wcol.today{border-color:#c9a227;background:rgba(201,162,39,.07)}
+    .cal2-wday{font-size:12px;text-transform:uppercase;letter-spacing:.05em;opacity:.75;cursor:pointer}
+    .cal2-wdate{font-size:16px;font-weight:700;margin-bottom:6px;cursor:pointer}
+    .cal2-wev{display:block;width:100%;text-align:left;border:0;border-radius:8px;color:#fff;padding:5px 7px;margin-top:6px;font-size:12px;line-height:1.35;cursor:pointer}
+    .cal2-wev small{display:block;opacity:.85}
+    @media (max-width:640px){.cal2-weekgrid{grid-template-columns:1fr}.cal2-wcol{min-height:0}}
+  </style>
+
+  <div id="atab-team" class="hidden">
+  <section class="asec" id="ad-teamsec" style="padding-bottom:60px">
+    <h2>Acquisition managers</h2>
+    <div class="acard">
+      <div id="ad-invitewrap">
+      <p class="sub">Invite a team member by email. Pick their role, then send them the signup email. They log in at this page and get access automatically.</p>
+      <form id="ad-inviteform" class="aform">
+        <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end">
+          <label style="flex:2;min-width:200px;margin:0">Email<input type="email" id="inv-email" required placeholder="teammate@email.com"></label>
+          <label style="flex:1;min-width:150px;margin:0">Role
+            <select id="inv-role">
+              <option value="acquisition">Acquisition specialist</option>
+              <option value="admin">Admin</option>
+              <option value="custom">Custom…</option>
+            </select>
+          </label>
+          <label style="flex:1;min-width:150px;margin:0" id="inv-custom-wrap" class="hidden">Custom role<input type="text" id="inv-custom" placeholder="e.g. Dispatcher"></label>
+          <button class="btn btn-gold" type="submit">Create invite</button>
+        </div>
+      </form>
+      <p class="aerr hidden" id="inv-error"></p>
+      <div class="aok hidden" id="inv-ok" style="margin-top:10px">
+        <p>Invite created for <strong id="inv-ok-email"></strong> as <strong id="inv-ok-role"></strong>.</p>
+        <div style="display:flex;gap:10px;margin-top:10px;flex-wrap:wrap">
+          <button class="btn btn-gold btn-sm" type="button" id="inv-send-email">Email the invite</button>
+          <button class="btn btn-ghost btn-sm" type="button" id="inv-copy">Copy invite text</button>
+        </div>
+      </div>
+      </div><!-- /ad-invitewrap -->
+      <div id="ad-team-list" style="margin-top:16px"></div>
+    </div>
+  </section>
+  </div><!-- /atab-team -->
+
+  <div id="atab-activity" class="hidden">
+  <section class="asec">
+    <h2>Staff activity</h2>
+    <div class="acard">
+      <p class="sub">Visible only to the owner account. Times come from logins to this admin page. A session counts as online when it checked in within the last 3 minutes.</p>
+      <div id="ad-act-status"><p style="color:var(--faint)">Loading…</p></div>
+    </div>
+  </section>
+  <section class="asec">
+    <h2>Login history</h2>
+    <div class="acard"><div id="ad-act-history"><p style="color:var(--faint)">Loading…</p></div></div>
+  </section>
+  <section class="asec" style="padding-bottom:60px">
+    <h2>Recent activity</h2>
+    <div class="acard"><div id="ad-act-feed"><p style="color:var(--faint)">Loading…</p></div></div>
+  </section>
+  </div><!-- /atab-activity -->
+
+  <div id="atab-traffic" class="hidden">
+  <div class="pg-pagehead" id="pghead-traffic"></div>
+  <section class="asec" style="padding-top:6px">
+    <div class="acard">
+      <p class="sub">Owner only: this tab, its button, and its data exist only for the owner account. Live from the website tracker: page views, clicks, and visitor journeys for the last 30 days.</p>
+      <div class="astats" style="margin:0">
+        <div class="astat"><div class="l">Visitors today</div><div class="v" id="tr-visitors">0</div></div>
+        <div class="astat"><div class="l">Page views today</div><div class="v" id="tr-views-today">0</div></div>
+        <div class="astat"><div class="l">Views, last 7 days</div><div class="v" id="tr-views-7">0</div></div>
+        <div class="astat"><div class="l">Views, last 30 days</div><div class="v" id="tr-views-30">0</div></div>
+      </div>
+    </div>
+  </section>
+  <section class="asec">
+    <h2>Page views, last 14 days</h2>
+    <div class="acard"><div id="tr-chart"><p style="color:var(--faint)">Loading…</p></div></div>
+  </section>
+  <section class="asec">
+    <h2>Where visitors are</h2>
+    <div class="acard">
+      <div id="tr-map" style="height:320px;border-radius:12px;overflow:hidden;background:#e9e4d6"></div>
+      <div id="tr-cities" style="margin-top:14px"><p style="color:var(--faint)">Loading…</p></div>
+    </div>
+  </section>
+  <section class="asec">
+    <h2>Visitor journeys</h2>
+    <div class="acard"><div id="tr-journeys"><p style="color:var(--faint)">Loading…</p></div></div>
+  </section>
+  <section class="asec">
+    <h2>Top pages (30 days)</h2>
+    <div class="acard"><div id="tr-pages"><p style="color:var(--faint)">Loading…</p></div></div>
+  </section>
+  <section class="asec">
+    <h2>Top sources (30 days)</h2>
+    <div class="acard"><div id="tr-sources"><p style="color:var(--faint)">Loading…</p></div></div>
+  </section>
+  <section class="asec" style="padding-bottom:60px">
+    <h2>Top clicks (30 days)</h2>
+    <div class="acard"><div id="tr-clicks"><p style="color:var(--faint)">Loading…</p></div></div>
+  </section>
+  </div><!-- /atab-traffic -->
+</div><!-- /ad-dash -->
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="config.js"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="admin-v146.js"></script>
+<script>
+(function () {
+  var tabs = ["home", "work", "recurring", "hotleads", "quotes", "contracts", "referrals", "vendors", "vprogress", "followups", "customers", "conversations", "calendar", "team", "activity", "traffic"];
+  function showTab(name) {
+    tabs.forEach(function (t) {
+      var el = document.getElementById("atab-" + t);
+      if (el) el.classList.toggle("hidden", t !== name);
+    });
+    document.querySelectorAll("[data-atab]").forEach(function (b) {
+      b.classList.toggle("active", b.getAttribute("data-atab") === name);
+    });
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+  document.querySelectorAll("[data-atab]").forEach(function (b) {
+    b.addEventListener("click", function (e) { e.stopPropagation(); showTab(b.getAttribute("data-atab")); });
+  });
+})();
+</script>
+
+<style>
+.pw-wrap{position:relative;display:block}
+.pw-wrap input{padding-right:44px !important}
+.pw-eye{position:absolute;right:6px;top:50%;transform:translateY(-50%);background:none;border:0;cursor:pointer;font-size:17px;line-height:1;padding:6px;color:#7a7668;z-index:3}
+</style>
+<script>
+/* Show/hide password eye (Edwin, Oct 18) */
+document.querySelectorAll('input[type="password"]').forEach(function (inp) {
+  if (inp.dataset.pwEye) return; inp.dataset.pwEye = "1";
+  var wrap = document.createElement("span"); wrap.className = "pw-wrap";
+  inp.parentNode.insertBefore(wrap, inp); wrap.appendChild(inp);
+  var b = document.createElement("button");
+  b.type = "button"; b.className = "pw-eye"; b.textContent = "\u{1F441}"; b.setAttribute("aria-label", "Show password");
+  b.addEventListener("click", function () {
+    var show = inp.type === "password";
+    inp.type = show ? "text" : "password";
+    b.textContent = show ? "\u{1F648}" : "\u{1F441}";
+    b.setAttribute("aria-label", show ? "Hide password" : "Show password");
+  });
+  wrap.appendChild(b);
+});
+</script>
+</body>
+</html>
