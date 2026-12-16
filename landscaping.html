@@ -20,6 +20,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Marcellus&family=Public+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css?v=31">
 <link rel="stylesheet" href="daylight.css?v=11">
 <!-- PWA: installable app (manifest, theme, iOS) -->
@@ -31,64 +32,372 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="PrimeGuard">
 <style>
-/* ===== Landscaping page (scoped, shared cm- classes) ===== */
-.cm-hero{padding:64px 0 8px}
-.cm-hero h1{font-size:clamp(2rem,5vw,3.1rem);line-height:1.08;margin:12px 0 14px}
-.cm-hero .lead{font-size:1.08rem;line-height:1.65;max-width:62ch}
-.cm-cta{display:flex;gap:12px;flex-wrap:wrap;margin-top:22px}
-.cm-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr));gap:22px;margin:26px 0 8px}
-.cm-card{background:#fffdf8;border:1px solid #eee3cb;border-radius:20px;padding:26px;box-shadow:0 14px 34px rgba(120,90,10,.08)}
-.cm-card h3{margin:0 0 8px;color:#3a2f16}
-.cm-card p{margin:0;line-height:1.6;color:#5c4f33}
-.cm-step{font-size:.72rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:#9a7b2d}
-.cm-tag{display:inline-block;font-size:.72rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#9a7b2d;margin-bottom:8px}
-.cm-rules{margin:10px 0 0;padding-left:20px;line-height:1.75;color:#5c4f33}
-.cm-faq{display:grid;gap:14px;margin:26px 0 8px}
-.cm-faq-item{background:#fffdf8;border:1px solid #eee3cb;border-radius:16px;padding:20px 24px}
-.cm-faq-item h3{margin:0 0 6px;color:#3a2f16;font-size:1.02rem}
-.cm-faq-item p{margin:0;line-height:1.6;color:#5c4f33}
-.cm-form{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:20px}
-.cm-form .full{grid-column:1/-1}
-.cm-form label{display:flex;flex-direction:column;gap:6px;font-weight:600;font-size:.92rem;color:#3a2f16}
-.cm-form input,.cm-form select,.cm-form textarea{padding:12px 14px;border-radius:12px;border:1px solid #d8c88f;font-size:1rem;font-family:inherit;background:#fffdf7;color:#3a2f16}
-.cm-form input:focus,.cm-form select:focus,.cm-form textarea:focus{outline:none;border-color:#c9a227;box-shadow:0 0 0 3px rgba(201,162,39,.2)}
-.cm-status{margin-top:14px;font-weight:700}
-.cm-status.ok{color:#2e7d32}.cm-status.err{color:#b3261e}
-.cm-pain{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr));gap:22px;margin:26px 0 8px}
-.cm-pain-item{border-left:4px solid #c9a227;background:#fff8e6;border-radius:0 16px 16px 0;padding:20px 24px}
-.cm-pain-item p{margin:0;line-height:1.6;color:#5c4f33;font-weight:600}
-@media (max-width:640px){.cm-form{grid-template-columns:1fr}}
-.cm-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));gap:18px;margin:8px 0}
-.cm-stat{background:#102a43;border-radius:20px;padding:26px 22px;text-align:center;color:#fff}
-.cm-stat b{display:block;font-size:2.3rem;line-height:1;color:#e7c65a;font-family:Sora,sans-serif}
-.cm-stat span{display:block;margin-top:8px;font-size:.86rem;line-height:1.45;color:#dbe6f2}
-.cm-photos{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:20px;margin:26px 0 8px}
-.cm-photo{border-radius:20px;overflow:hidden;background:#fffdf8;border:1px solid #eee3cb;box-shadow:0 14px 34px rgba(120,90,10,.08)}
-.cm-photo img{width:100%;height:190px;object-fit:cover;display:block}
-.cm-photo div{padding:16px 20px}
-.cm-photo h3{margin:0 0 4px;color:#3a2f16;font-size:1.02rem}
-.cm-photo p{margin:0;color:#5c4f33;line-height:1.5;font-size:.94rem}
-.cm-chips{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
-.cm-chip{background:#fff8e6;border:1px solid #e8d9a8;border-radius:999px;padding:8px 16px;font-weight:600;color:#5c4f33;font-size:.92rem}
-.cm-proof{display:grid;grid-template-columns:1fr 1fr;gap:26px;align-items:center}
-.cm-proof img{width:100%;border-radius:20px;display:block;box-shadow:0 14px 34px rgba(16,42,67,.18)}
-.cm-checks{list-style:none;margin:14px 0 0;padding:0;line-height:2;color:#3a2f16;font-weight:600}
-.cm-checks li::before{content:"\2713  ";color:#9a7b2d;font-weight:800}
-@media (max-width:760px){.cm-proof{grid-template-columns:1fr}}
+/* ===== Landscaping page: cinematic design (scoped under .sk) ===== */
+.sk {
+  --sk-bg: #fbfcf9;
+  --sk-surface: #ffffff;
+  --sk-surface-2: #eef3ec;
+  --sk-ink: #182420;
+  --sk-ink-soft: #43544b;
+  --sk-line: #d9e2d8;
+  --sk-green: #1d4632;
+  --sk-green-deep: #123324;
+  --sk-green-abyss: #0a2115;
+  --sk-gold: #a97e14;
+  --sk-gold-bright: #c9a227;
+  --sk-on-green: #f2f6f1;
+  --sk-on-green-soft: #c3d4c7;
+  --sk-shadow: 0 24px 60px rgba(10, 33, 21, 0.28);
+  --sk-radius: 16px;
+  background: var(--sk-bg);
+  color: var(--sk-ink);
+  font-family: "Public Sans", system-ui, sans-serif;
+  font-size: 16px;
+  line-height: 1.6;
+}
+.sk * { box-sizing: border-box; }
+.sk h1, .sk h2, .sk h3 { font-family: "Marcellus", Georgia, serif; font-weight: 400; line-height: 1.12; margin: 0; }
+.sk p { margin: 0; }
+.sk img { display: block; max-width: 100%; }
+.sk a { color: inherit; }
+.sk .wrap { max-width: 1180px; margin: 0 auto; padding: 0 24px; }
 
+/* Scroll reveal */
+.sk .rv { opacity: 0; transform: translateY(18px); transition: opacity 0.9s ease, transform 0.9s cubic-bezier(0.22, 0.61, 0.36, 1); }
+.sk .rv.in { opacity: 1; transform: none; }
+.sk .rv-d1 { transition-delay: 0.08s; }
+.sk .rv-d2 { transition-delay: 0.16s; }
+.sk .rv-d3 { transition-delay: 0.24s; }
 
-.ls-hero{position:relative;padding:110px 0 90px;background:#102a43 url('images/real-work/mike-reset-after.jpg') center/cover no-repeat;color:#fff;overflow:hidden}
-.ls-hero::before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(10,24,40,.88) 0%,rgba(10,24,40,.62) 55%,rgba(10,24,40,.25) 100%)}
-.ls-hero .wrap{position:relative;z-index:1}
-.ls-hero h1{font-size:clamp(2.2rem,5.5vw,3.4rem);line-height:1.06;margin:12px 0 16px;color:#fff;max-width:16ch}
-.ls-hero .lead{font-size:1.1rem;line-height:1.65;max-width:58ch;color:#e8eef5}
-.ls-hero .section-kicker{color:#e7c65a}
-.ls-card-img{width:100%;height:190px;object-fit:cover;display:block;border-radius:14px;margin-bottom:16px}
-.ls-ba{display:grid;grid-template-columns:1fr 1fr;gap:6px;border-radius:14px;overflow:hidden;margin-bottom:14px}
-.ls-ba figure{position:relative;margin:0}
-.ls-ba img{width:100%;height:190px;object-fit:cover;display:block}
-.ls-ba figcaption{position:absolute;left:10px;bottom:10px;background:rgba(10,24,40,.78);color:#fff;font-size:.72rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;padding:5px 10px;border-radius:999px}
-@media (max-width:640px){.ls-ba img{height:140px}.ls-hero{padding:80px 0 64px}}
+/* ---------- Hero ---------- */
+.sk .hero {
+  position: relative; color: #fff; overflow: hidden;
+  min-height: 100svh;
+  display: flex; align-items: flex-end;
+  background: var(--sk-green-abyss);
+}
+.sk .hero img.bg {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  object-fit: cover; object-position: center 40%;
+  filter: saturate(1.1) contrast(1.06) brightness(0.94);
+  animation: skHeroDrift 26s ease-in-out infinite alternate;
+}
+@keyframes skHeroDrift {
+  from { transform: scale(1.0); }
+  to { transform: scale(1.07); }
+}
+.sk .hero .shade {
+  position: absolute; inset: 0;
+  background:
+    linear-gradient(180deg, rgba(7, 24, 15, 0.58) 0%, rgba(7, 24, 15, 0.08) 26%, rgba(7, 24, 15, 0.10) 52%, rgba(8, 28, 18, 0.82) 82%, rgba(8, 28, 18, 0.95) 100%),
+    linear-gradient(96deg, rgba(7, 24, 15, 0.55) 0%, rgba(7, 24, 15, 0.12) 55%, rgba(7, 24, 15, 0) 78%);
+}
+.sk .hero .vignette {
+  position: absolute; inset: 0;
+  background: radial-gradient(120% 90% at 50% 42%, rgba(0,0,0,0) 55%, rgba(5, 18, 11, 0.42) 100%);
+}
+.sk .hero .wrap { position: relative; width: 100%; padding-top: 150px; padding-bottom: 74px; }
+.sk .hero-eyebrow {
+  font-size: 0.8rem; font-weight: 700; letter-spacing: 0.3em; text-transform: uppercase;
+  color: var(--sk-gold-bright); margin-bottom: 22px;
+  display: flex; align-items: center; gap: 14px;
+}
+.sk .hero-eyebrow::before { content: ""; width: 46px; height: 1px; background: var(--sk-gold-bright); }
+.sk .hero h1 { font-size: clamp(3rem, 8.4vw, 6.4rem); line-height: 1.04; letter-spacing: 0.005em; text-shadow: 0 4px 34px rgba(0,0,0,0.45); }
+.sk .hero h1 .line { display: block; opacity: 0; transform: translateY(26px); animation: skLineUp 1.15s cubic-bezier(0.22, 0.61, 0.36, 1) forwards; }
+.sk .hero h1 .line:nth-child(1) { animation-delay: 0.15s; }
+.sk .hero h1 .line:nth-child(2) { animation-delay: 0.38s; }
+.sk .hero h1 .line:nth-child(3) { animation-delay: 0.61s; color: var(--sk-gold-bright); }
+@keyframes skLineUp { to { opacity: 1; transform: none; } }
+.sk .hero p.lede {
+  margin-top: 26px; font-size: 1.14rem; max-width: 46ch; color: #e8efe9;
+  opacity: 0; animation: skLineUp 1.1s ease 0.9s forwards;
+}
+.sk .hero-ctas { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin-top: 34px; opacity: 0; animation: skLineUp 1.1s ease 1.1s forwards; }
+.sk .btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 9px;
+  font-weight: 600; font-size: 1rem; text-decoration: none; cursor: pointer;
+  padding: 13px 26px; border-radius: 999px; min-height: 3.1rem; border: 1px solid transparent;
+  transition: background 0.3s ease, transform 0.3s ease;
+  font-family: "Public Sans", system-ui, sans-serif;
+}
+.sk .btn-gold { background: var(--sk-gold-bright); color: #221a02; }
+.sk .btn-gold:hover { background: #d8b83e; }
+.sk .btn-ghost { background: rgba(255,255,255,0.07); color: #fff; border-color: rgba(255,255,255,0.5); backdrop-filter: blur(4px); }
+.sk .btn-ghost:hover { background: rgba(255,255,255,0.16); }
+.sk .hero-meta {
+  margin-top: 40px; padding-top: 20px; border-top: 1px solid rgba(255,255,255,0.22);
+  font-size: 0.92rem; letter-spacing: 0.04em; color: rgba(255,255,255,0.78);
+  display: flex; flex-wrap: wrap; gap: 8px 18px;
+  opacity: 0; animation: skLineUp 1.1s ease 1.3s forwards;
+}
+.sk .hero-meta .dot { color: var(--sk-gold-bright); }
+.sk .scroll-cue {
+  position: absolute; right: 30px; bottom: 30px; z-index: 3;
+  display: flex; flex-direction: column; align-items: center; gap: 10px;
+  color: rgba(255,255,255,0.65); font-size: 0.68rem; letter-spacing: 0.3em; text-transform: uppercase;
+  writing-mode: vertical-rl;
+}
+.sk .scroll-cue::after {
+  content: ""; width: 1px; height: 54px;
+  background: linear-gradient(180deg, var(--sk-gold-bright), rgba(201,162,39,0));
+  animation: skCuePulse 2.6s ease-in-out infinite;
+}
+@keyframes skCuePulse { 0%, 100% { opacity: 0.35; } 50% { opacity: 1; } }
+@media (max-width: 720px) { .sk .scroll-cue { display: none; } .sk .hero .wrap { padding-bottom: 56px; } }
+
+/* ---------- Sections ---------- */
+.sk section { padding: 110px 0; }
+.sk .sec-head { max-width: 660px; margin-bottom: 44px; }
+.sk .sec-head.center { margin-left: auto; margin-right: auto; text-align: center; }
+.sk .sec-head.center .gold-rule { margin-left: auto; margin-right: auto; }
+.sk .sec-head h2 { font-size: clamp(2rem, 4.2vw, 3rem); margin-bottom: 14px; }
+.sk .sec-head p { color: var(--sk-ink-soft); font-size: 1.07rem; }
+.sk .gold-rule { width: 54px; height: 3px; background: var(--sk-gold-bright); border-radius: 2px; margin-bottom: 20px; }
+
+/* Manifesto: full-bleed family photo, edge to edge, headline over the shade */
+.sk .manifesto {
+  position: relative; padding: 0; overflow: hidden;
+  min-height: clamp(600px, 92vh, 860px);
+  display: flex; align-items: center;
+  background: var(--sk-green-abyss); color: #fff;
+}
+.sk .manifesto img.bg {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  object-fit: cover; object-position: center 55%;
+  filter: saturate(1.08) contrast(1.03) brightness(1.05);
+}
+.sk .manifesto .shade {
+  position: absolute; inset: 0; pointer-events: none;
+  background:
+    radial-gradient(60% 55% at 30% 55%, rgba(7, 24, 15, 0.30) 0%, rgba(7, 24, 15, 0) 70%),
+    linear-gradient(180deg, rgba(8, 28, 18, 0) 85%, var(--sk-bg) 100%);
+}
+.sk .manifesto .wrap { position: relative; z-index: 2; width: 100%; padding-top: 140px; padding-bottom: 150px; }
+.sk .manifesto-text { max-width: 660px; }
+.sk .manifesto h2 { font-size: clamp(2.1rem, 4.8vw, 3.4rem); line-height: 1.22; text-shadow: 0 3px 26px rgba(0,0,0,0.45); }
+.sk .manifesto h2 em { font-style: normal; color: var(--sk-gold-bright); }
+.sk .manifesto p { margin: 26px 0 0; max-width: 48ch; color: #e6eee7; font-size: 1.12rem; text-shadow: 0 2px 14px rgba(0,0,0,0.4); }
+.sk .manifesto .gold-rule { margin: 0 0 30px; }
+@media (max-width: 820px) {
+  .sk .manifesto { min-height: 78vh; }
+  .sk .manifesto .wrap { padding-top: 110px; padding-bottom: 120px; }
+  .sk .manifesto-text { max-width: 100%; }
+  .sk .manifesto .shade {
+    background:
+      radial-gradient(95% 60% at 50% 52%, rgba(7, 24, 15, 0.34) 0%, rgba(7, 24, 15, 0) 74%),
+      linear-gradient(180deg, rgba(8, 28, 18, 0) 83%, var(--sk-bg) 100%);
+  }
+}
+
+/* Services: each photo is a header that fades down into the page behind its title */
+.sk .svc-list { display: flex; flex-direction: column; gap: 88px; }
+.sk .svc { position: relative; }
+.sk .svc-photo { position: relative; margin: 0; }
+.sk .svc-photo img {
+  width: 100%; height: clamp(250px, 34vw, 390px); object-fit: cover;
+  border-radius: var(--sk-radius) var(--sk-radius) 0 0;
+}
+.sk .svc-photo::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(180deg, rgba(251, 252, 249, 0) 56%, rgba(251, 252, 249, 0.38) 84%, var(--sk-bg) 100%);
+}
+.sk .svc-body {
+  position: relative; z-index: 2; margin-top: -76px; padding: 0 36px;
+  display: grid; grid-template-columns: 1fr 1.2fr; gap: 6px 30px; align-items: start;
+}
+.sk .svc h3 { font-size: clamp(1.6rem, 2.8vw, 2.2rem); text-shadow: 0 1px 16px rgba(251, 252, 249, 0.9), 0 0 4px rgba(251, 252, 249, 0.7); }
+.sk .svc .tag { display: block; margin-top: 8px; font-family: "Public Sans", sans-serif; font-size: 0.74rem; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--sk-gold); text-shadow: 0 1px 10px rgba(251, 252, 249, 0.9); }
+.sk .svc p { color: var(--sk-ink-soft); font-size: 1.02rem; max-width: 52ch; padding-top: 10px; text-shadow: 0 1px 12px rgba(251, 252, 249, 0.85); }
+@media (max-width: 820px) {
+  .sk .svc-list { gap: 62px; }
+  .sk .svc-body { grid-template-columns: 1fr; margin-top: -54px; padding: 0 18px; gap: 2px; }
+  .sk .svc p { padding-top: 6px; }
+}
+.sk .also-line { margin-top: 30px; color: var(--sk-ink-soft); font-size: 0.98rem; text-align: center; }
+.sk .also-line strong { color: var(--sk-ink); font-family: "Marcellus", Georgia, serif; font-weight: 400; font-size: 1.05rem; letter-spacing: 0.02em; }
+.sk .also-line .dot { color: var(--sk-gold-bright); padding: 0 4px; }
+
+/* Before and after: the single visual feature */
+.sk .ba-sec { padding-top: 40px; }
+.sk .ba {
+  position: relative; border-radius: var(--sk-radius); overflow: hidden;
+  box-shadow: var(--sk-shadow); aspect-ratio: 16 / 9.4; background: var(--sk-surface-2);
+}
+@media (max-width: 640px) { .sk .ba { aspect-ratio: 4 / 3.6; } }
+.sk .ba img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.sk .ba img.before-img { object-position: center; }
+.sk .ba img.after-img { clip-path: inset(0 0 0 var(--pos, 55%)); object-position: center; }
+.sk .ba .divider { position: absolute; top: 0; bottom: 0; left: var(--pos, 55%); width: 2px; background: var(--sk-gold-bright); transform: translateX(-50%); box-shadow: 0 0 16px rgba(0,0,0,0.5); pointer-events: none; }
+.sk .ba .handle {
+  position: absolute; top: 50%; left: var(--pos, 55%); transform: translate(-50%, -50%);
+  width: 52px; height: 52px; border-radius: 50%; pointer-events: none;
+  border: 2px solid var(--sk-gold-bright);
+  background: rgba(10, 33, 21, 0.9) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23c9a227' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 7l-5 5 5 5M16 7l5 5-5 5'/%3E%3C/svg%3E") center / 24px no-repeat;
+  box-shadow: 0 6px 20px rgba(0,0,0,0.45);
+}
+.sk .ba input[type="range"] {
+  position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; min-height: 0;
+  -webkit-appearance: none; appearance: none; background: transparent; cursor: ew-resize;
+}
+.sk .ba input[type="range"]::-webkit-slider-runnable-track { background: transparent; height: 100%; }
+.sk .ba input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none;
+  width: 52px; height: 52px; border-radius: 50%; border: none;
+  background: transparent; box-shadow: none; cursor: ew-resize;
+}
+.sk .ba input[type="range"]::-moz-range-track { background: transparent; }
+.sk .ba input[type="range"]::-moz-range-thumb {
+  width: 52px; height: 52px; border-radius: 50%; border: none;
+  background: transparent; box-shadow: none; cursor: ew-resize;
+}
+.sk .ba .tagb {
+  position: absolute; top: 16px; font-size: 0.74rem; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase;
+  background: rgba(8, 28, 18, 0.8); color: #fff; padding: 7px 12px; border-radius: 999px; pointer-events: none;
+  backdrop-filter: blur(4px);
+}
+.sk .ba .tag-before { left: 16px; }
+.sk .ba .tag-after { right: 16px; background: var(--sk-gold-bright); color: #221a02; }
+.sk .ba-caption { margin-top: 16px; color: var(--sk-ink-soft); font-size: 0.94rem; text-align: center; }
+
+/* Process: light editorial section, photo strip header with the title over its fade */
+.sk .process { background: var(--sk-bg); padding-top: 30px; }
+.sk .process-photo {
+  position: relative; margin: 0 0 58px; border-radius: var(--sk-radius);
+  overflow: hidden; box-shadow: var(--sk-shadow);
+}
+.sk .process-photo img {
+  width: 100%; height: clamp(320px, 38vw, 460px);
+  object-fit: cover; object-position: center 62%;
+}
+.sk .process-photo::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(180deg, rgba(8, 28, 18, 0) 34%, rgba(8, 28, 18, 0.38) 68%, rgba(8, 28, 18, 0.78) 100%);
+}
+.sk .process-photo-title {
+  position: absolute; left: 0; right: 0; bottom: 0; z-index: 2;
+  padding: 36px 44px; color: #fff;
+}
+.sk .process-photo-title .gold-rule { margin-bottom: 16px; }
+.sk .process-photo-title h2 {
+  font-size: clamp(2rem, 4.2vw, 3rem); color: #fff;
+  text-shadow: 0 2px 20px rgba(0, 0, 0, 0.35);
+}
+.sk .process-photo-title p {
+  margin-top: 10px; font-size: 1.07rem; color: rgba(255, 255, 255, 0.9);
+  text-shadow: 0 1px 12px rgba(0, 0, 0, 0.35);
+}
+.sk .steps {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 0;
+  border-top: 1px solid rgba(169, 126, 20, 0.4); padding-top: 44px;
+}
+.sk .step { padding: 0 40px; position: relative; }
+.sk .step:first-child { padding-left: 0; }
+.sk .step:last-child { padding-right: 0; }
+.sk .step + .step { border-left: 1px solid rgba(169, 126, 20, 0.3); }
+.sk .step h3 { font-size: 1.5rem; margin-bottom: 12px; color: var(--sk-green-deep); }
+.sk .step h3::before {
+  content: ""; display: block; width: 34px; height: 2px;
+  background: var(--sk-gold-bright); border-radius: 2px; margin-bottom: 20px;
+}
+.sk .step p { color: var(--sk-ink-soft); }
+@media (max-width: 820px) {
+  .sk .process-photo { margin-bottom: 44px; }
+  .sk .process-photo img { height: 320px; }
+  .sk .process-photo-title { padding: 26px 24px; }
+  .sk .steps { grid-template-columns: 1fr; padding-top: 6px; }
+  .sk .step { padding: 28px 0; }
+  .sk .step + .step { border-left: none; border-top: 1px solid rgba(169, 126, 20, 0.3); }
+}
+
+/* Areas */
+.sk .areas-sec { padding-top: 30px; padding-bottom: 30px; }
+.sk .areas { display: flex; flex-wrap: wrap; gap: 10px; }
+.sk .areas span { border: 1px solid var(--sk-line); background: var(--sk-surface); padding: 9px 17px; border-radius: 999px; font-weight: 500; font-size: 0.95rem; transition: border-color 0.3s ease, color 0.3s ease; }
+.sk .areas span:hover { border-color: var(--sk-gold-bright); color: var(--sk-green); }
+.sk .areas-note { margin-top: 18px; color: var(--sk-ink-soft); }
+
+/* FAQ: hairline editorial accordions */
+.sk .faq-sec { padding-top: 30px; }
+.sk .faq { border-top: 1px solid var(--sk-line); max-width: 860px; }
+.sk .faq details { border-bottom: 1px solid var(--sk-line); }
+.sk .faq summary {
+  cursor: pointer; font-family: "Marcellus", Georgia, serif; font-size: 1.22rem;
+  padding: 24px 6px; list-style: none; display: flex; justify-content: space-between; align-items: center; gap: 14px;
+}
+.sk .faq summary::-webkit-details-marker { display: none; }
+.sk .faq summary::after { content: "+"; font-size: 1.5rem; color: var(--sk-gold); font-weight: 400; transition: transform 0.35s ease; flex: none; }
+.sk .faq details[open ] summary::after { transform: rotate(45deg); }
+.sk .faq details p { padding: 0 6px 26px; color: var(--sk-ink-soft); max-width: 62ch; }
+
+/* Quote panel */
+.sk .quote-sec { padding-top: 20px; }
+.sk .quote {
+  background:
+    radial-gradient(80% 130% at 100% 0%, rgba(201, 162, 39, 0.12), rgba(201, 162, 39, 0) 55%),
+    linear-gradient(155deg, var(--sk-green) 0%, var(--sk-green-deep) 60%, var(--sk-green-abyss) 100%);
+  color: var(--sk-on-green); border-radius: calc(var(--sk-radius) + 8px);
+  padding: 56px; display: grid; grid-template-columns: 1fr 1.15fr; gap: 48px;
+  box-shadow: var(--sk-shadow);
+}
+@media (max-width: 820px) { .sk .quote { grid-template-columns: 1fr; padding: 34px 24px; } }
+.sk .quote h2 { font-size: clamp(1.9rem, 3.6vw, 2.6rem); margin-bottom: 14px; }
+.sk .quote .intro p { color: var(--sk-on-green-soft); }
+.sk .quote .call-big { margin-top: 30px; font-family: "Marcellus", Georgia, serif; font-size: 1.7rem; line-height: 1.3; }
+.sk .quote .call-big a { color: var(--sk-gold-bright); text-decoration: none; }
+.sk .quote .call-big a:hover { text-decoration: underline; }
+.sk .quote .custom-note { margin-top: 22px; padding-top: 20px; border-top: 1px solid rgba(255,255,255,0.16); font-size: 0.95rem; color: var(--sk-on-green-soft); }
+.sk .quote .custom-note strong { color: var(--sk-on-green); font-weight: 600; }
+.sk form .row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+@media (max-width: 560px) { .sk form .row { grid-template-columns: 1fr; } }
+.sk form label { display: block; font-size: 0.85rem; font-weight: 600; letter-spacing: 0.04em; margin-bottom: 6px; color: var(--sk-on-green); }
+.sk form .field { margin-bottom: 14px; }
+.sk form input, .sk form select, .sk form textarea {
+  width: 100%; font: inherit; color: var(--sk-ink);
+  background: var(--sk-surface); border: 1px solid var(--sk-line); border-radius: 10px;
+  padding: 11px 13px; min-height: 2.75rem;
+}
+.sk form textarea { min-height: 96px; resize: vertical; }
+.sk form input:focus, .sk form select:focus, .sk form textarea:focus { outline: 2px solid var(--sk-gold-bright); outline-offset: 1px; }
+.sk .form-note { font-size: 0.88rem; color: var(--sk-on-green-soft); margin-top: 12px; }
+.sk .cm-status { margin-top: 14px; font-weight: 600; font-size: 0.95rem; min-height: 1.2em; }
+.sk .cm-status.ok { color: #bfe3c8; }
+.sk .cm-status.err { color: #ffb4ab; }
+
+/* Footer: fully centered, deep green and gold */
+.sk footer {
+  background:
+    radial-gradient(70% 130% at 50% 0%, rgba(201, 162, 39, 0.12), rgba(201, 162, 39, 0) 55%),
+    linear-gradient(165deg, var(--sk-green) 0%, var(--sk-green-deep) 55%, var(--sk-green-abyss) 100%);
+  color: var(--sk-on-green-soft); text-align: center;
+  padding: 78px 0 44px; font-size: 0.96rem;
+}
+.sk footer .wrap { display: flex; flex-direction: column; align-items: center; }
+.sk footer .fshield { width: 62px; height: auto; filter: drop-shadow(0 4px 14px rgba(0, 0, 0, 0.4)); }
+.sk footer .fname { font-family: "Marcellus", Georgia, serif; font-size: 1.65rem; letter-spacing: 0.03em; color: #fff; margin-top: 20px; }
+.sk footer .ftag { margin-top: 9px; font-size: 0.76rem; font-weight: 600; letter-spacing: 0.22em; text-transform: uppercase; color: var(--sk-gold-bright); }
+.sk footer .frule { width: 54px; height: 2px; background: var(--sk-gold-bright); border-radius: 2px; margin-top: 30px; }
+.sk footer nav { margin-top: 30px; display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 30px; }
+.sk footer nav a { color: var(--sk-on-green); font-weight: 500; text-decoration: none; }
+.sk footer nav a:hover { color: var(--sk-gold-bright); text-decoration: underline; }
+.sk footer .fphone { margin-top: 34px; font-family: "Marcellus", Georgia, serif; font-size: 1.55rem; line-height: 1.3; }
+.sk footer .fphone a { color: var(--sk-gold-bright); text-decoration: none; }
+.sk footer .fphone a:hover { text-decoration: underline; }
+.sk footer .fsite { margin-top: 6px; }
+.sk footer .fsite a { color: var(--sk-on-green); font-weight: 500; text-decoration: none; }
+.sk footer .fsite a:hover { text-decoration: underline; }
+.sk footer .fareas { margin-top: 26px; max-width: 740px; line-height: 1.9; font-size: 0.92rem; }
+.sk footer .fareas .fa { white-space: nowrap; }
+.sk footer .fareas-label { display: block; margin-bottom: 6px; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.24em; text-transform: uppercase; color: var(--sk-gold-bright); }
+.sk footer .fareas .dot { color: var(--sk-gold-bright); padding: 0 5px; }
+.sk footer .fcopy { margin-top: 40px; padding-top: 24px; border-top: 1px solid rgba(201, 162, 39, 0.3); width: 100%; font-size: 0.86rem; color: rgba(195, 212, 199, 0.78); }
+
+@media (prefers-reduced-motion: reduce) {
+  .sk .hero img.bg { animation: none; }
+  .sk .hero h1 .line, .sk .hero p.lede, .sk .hero-ctas, .sk .hero-meta { opacity: 1; transform: none; animation: none; }
+  .sk .rv { opacity: 1; transform: none; transition: none; }
+  .sk .scroll-cue::after { animation: none; }
+}
 </style>
 <script type="application/ld+json">
 {
@@ -114,7 +423,7 @@
 <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-8217167106635839" crossorigin="anonymous"></script>
 </head>
 <body>
-<div class="announce-bar"><a href="#talk"><span>Landscaping design and build in South Florida. Every project is custom, reach out and tell us what you have in mind.</span></a></div>
+<div class="announce-bar"><a href="#quote"><span>Landscaping design and build in South Florida. Every project is custom, reach out and tell us what you have in mind.</span></a></div>
 
 <!-- ================= HEADER ================= -->
 <header class="site-header" id="siteHeader">
@@ -150,186 +459,246 @@
 </header>
 
 <main id="top">
-<section class="ls-hero">
-  <div class="wrap">
-    <p class="section-kicker">Landscaping · Design and build</p>
-    <h1>We design it. We build it. We maintain it.</h1>
-    <p class="lead">Landscaping is the big transformation, not a trim. PrimeGuard designs the yard, builds it with our own crews, and keeps it looking right on a regular plan. Every project is different, so there is no price list here. Reach out, tell us what you have in mind, and we will walk the property with you and put an exact written quote together before any work begins.</p>
-    <div class="cm-cta">
-      <a class="btn btn-gold btn-lg" href="#talk">Tell us about your project</a>
-      <a class="btn btn-outline btn-lg" href="tel:+13059301922" style="color:#fff;border-color:#fff">Call (305) 930-1922</a>
-    </div>
-  </div>
-</section>
+<div class="sk">
 
-<section class="section section-alt">
-  <div class="wrap">
-    <p class="section-kicker">What we build</p>
-    <h2>Four ways we transform a yard</h2>
-    <div class="cm-grid">
-      <article class="cm-card">
-        <img class="ls-card-img" src="images/real-work/melanie-cleanup-after.jpg" alt="Finished backyard patio and beds after a PrimeGuard landscaping project in Kendall" loading="lazy">
-        <span class="cm-tag">Rock beds</span>
-        <h3>Rock Bed Makeovers</h3>
-        <p>Tired mulch beds become clean rock beds with gravel or lava rock and crisp edges. Low maintenance, sharp lines, and a front yard that stays finished between visits.</p>
-      </article>
-      <article class="cm-card">
-        <img class="ls-card-img" src="images/real-work/zisi-garden-beds.jpg" alt="New wooden raised garden beds built and planted by PrimeGuard in North Miami Beach" loading="lazy">
-        <span class="cm-tag">Planting</span>
-        <h3>Gardens and Planters</h3>
-        <p>New planted beds, tropical plants, and planters that frame your entry. Designed for South Florida sun and rain, and planted to fill in fast and look established from day one.</p>
-      </article>
-      <article class="cm-card">
-        <img class="ls-card-img" src="images/real-work/zach-weeds-after.jpg" alt="Finished paver patio with clean edges after a PrimeGuard project in Cooper City" loading="lazy">
-        <span class="cm-tag">Hardscaping</span>
-        <h3>Pavers</h3>
-        <p>Walkways, patios, and driveway borders that change how the whole property feels. Clean lines, a solid base, and a finish that holds up to South Florida weather.</p>
-      </article>
-      <article class="cm-card">
-        <img class="ls-card-img" src="images/real-work/jasmine-lawn-after.jpg" alt="Lush finished lawn after a PrimeGuard project in Richmond Heights" loading="lazy">
-        <span class="cm-tag">Stone work</span>
-        <h3>Stone and Gravel Arrangement</h3>
-        <p>Just finished a paver install, or have an area that needs structure? We arrange stone and gravel so the whole space reads as one finished design, not an afterthought.</p>
-      </article>
-    </div>
-  </div>
-</section>
-
-<section class="section">
-  <div class="wrap">
-    <p class="section-kicker">How it works</p>
-    <h2>Three steps, no surprises</h2>
-    <div class="cm-grid">
-      <article class="cm-card">
-        <p class="cm-step">Step 1 · Design</p>
-        <h3>We walk it with you</h3>
-        <p>You tell us what you want the yard to feel like. We look at the space, talk through options, and design around your property and your budget.</p>
-      </article>
-      <article class="cm-card">
-        <p class="cm-step">Step 2 · Build</p>
-        <h3>Exact quote, then we build</h3>
-        <p>You get the full price in writing before we start, never after. Then our own crews build it, with before and after photos as the work goes.</p>
-      </article>
-      <article class="cm-card">
-        <p class="cm-step">Step 3 · Maintain</p>
-        <h3>We keep it looking right</h3>
-        <p>A finished yard still needs care. Add it to a regular maintenance plan and the same company that built it keeps it sharp all year.</p>
-      </article>
-    </div>
-  </div>
-</section>
-
-<section class="section section-alt">
-  <div class="wrap">
-    <p class="section-kicker">Real work · Real yards</p>
-    <h2>Real work. Real yards. No stock photos.</h2>
-    <p class="lead" style="max-width:62ch">Every photo below is from an actual PrimeGuard job here in South Florida, taken by our crews before and after the work.</p>
-    <div class="cm-photos">
-      <article class="cm-photo">
-        <div style="padding:16px 20px 0"><div class="ls-ba">
-          <figure><img src="images/real-work/mike-reset-before.jpg" alt="Overgrown front yard before a PrimeGuard reset in Miami Gardens" loading="lazy"><figcaption>Before</figcaption></figure>
-          <figure><img src="images/real-work/mike-reset-after.jpg" alt="The same front yard freshly cut after a PrimeGuard reset in Miami Gardens" loading="lazy"><figcaption>After</figcaption></figure>
-        </div></div>
-        <div><h3>Reset cut and cleanup · Miami Gardens</h3><p>An overgrown front yard brought back to a clean, finished standard.</p></div>
-      </article>
-      <article class="cm-photo">
-        <div style="padding:16px 20px 0"><div class="ls-ba">
-          <figure><img src="images/real-work/melanie-cleanup-before.jpg" alt="Tiled backyard patio overgrown with weeds before a PrimeGuard cleanup in Kendall" loading="lazy"><figcaption>Before</figcaption></figure>
-          <figure><img src="images/real-work/melanie-cleanup-after.jpg" alt="The same tiled patio cleared and blown clean after a PrimeGuard cleanup in Kendall" loading="lazy"><figcaption>After</figcaption></figure>
-        </div></div>
-        <div><h3>Backyard cleanup and haul-away · Kendall</h3><p>A tiled patio buried in weeds, cleared and finished ready to use again.</p></div>
-      </article>
-      <article class="cm-photo">
-        <div style="padding:16px 20px 0"><div class="ls-ba">
-          <figure><img src="images/real-work/zach-weeds-before.jpg" alt="Paver patio with weeds growing through the joints before a PrimeGuard cleanup in Cooper City" loading="lazy"><figcaption>Before</figcaption></figure>
-          <figure><img src="images/real-work/zach-weeds-after.jpg" alt="The same paver patio with the weeds cleared after a PrimeGuard cleanup in Cooper City" loading="lazy"><figcaption>After</figcaption></figure>
-        </div></div>
-        <div><h3>Weed cleanup and trimming · Cooper City</h3><p>Weeds out of every paver joint and the patio blown clean, edges sharp again.</p></div>
-      </article>
-    </div>
-  </div>
-</section>
-
-<section class="section">
-  <div class="wrap">
-    <p class="section-kicker">Where we work</p>
-    <h2>Landscaping across Miami-Dade and Broward</h2>
-    <div class="cm-chips">
-      <span class="cm-chip">Coral Gables</span>
-      <span class="cm-chip">Pinecrest</span>
-      <span class="cm-chip">Coconut Grove</span>
-      <span class="cm-chip">Key Biscayne</span>
-      <span class="cm-chip">Miami Beach</span>
-      <span class="cm-chip">Palmetto Bay</span>
-      <span class="cm-chip">Southwest Ranches</span>
-      <span class="cm-chip">Weston</span>
-      <span class="cm-chip">Parkland</span>
-      <span class="cm-chip">Plantation Acres</span>
-      <span class="cm-chip">And nearby areas, just ask</span>
-    </div>
-  </div>
-</section>
-
-<section class="section section-alt" id="talk">
-  <div class="wrap">
-    <p class="section-kicker">Talk to us</p>
-    <h2>Tell us what you have in mind</h2>
-    <p class="lead" style="max-width:62ch">No forms that vanish into a void. Send this over and a real person from our local team gets back to you to talk it through and set up the walkthrough. Prefer to talk now? Call or text us at <a href="tel:+13059301922">(305) 930-1922</a>.</p>
-    <form class="cm-form" id="landscapingForm" novalidate>
-      <label>Name
-        <input type="text" name="name" autocomplete="name" required>
-      </label>
-      <label>Phone
-        <input type="tel" name="phone" autocomplete="tel" required>
-      </label>
-      <label>Email
-        <input type="email" name="email" autocomplete="email">
-      </label>
-      <label>Property address
-        <input type="text" name="property" autocomplete="street-address" required>
-      </label>
-      <label class="full">What do you have in mind?
-        <textarea name="idea" rows="4" placeholder="A rock bed out front, a paver patio in back, new planters by the entry, tell us in your own words."></textarea>
-      </label>
-      <label style="display:none">Company
-        <input type="text" name="company" tabindex="-1" autocomplete="off">
-      </label>
-      <div class="full">
-        <button class="btn btn-gold btn-lg" type="submit" id="landscapingSubmit">Send it over</button>
-        <p class="cm-status" id="landscapingStatus" role="status"></p>
+      <!-- Hero: one photograph, treated like a film still -->
+      <div class="hero">
+        <img class="bg" src="images/landscaping-cinematic/hero.webp" alt="Illustrated cinematic view of a South Florida estate at dusk: a curved striped emerald lawn, royal palms, warm landscape lighting, and white rock beds" />
+        <div class="shade"></div>
+        <div class="vignette"></div>
+        <div class="wrap">
+          <p class="hero-eyebrow">Landscaping by PrimeGuard</p>
+          <h1>
+            <span class="line">We design it.</span>
+            <span class="line">We build it.</span>
+            <span class="line">We maintain it.</span>
+          </h1>
+          <p class="lede">Landscaping for South Florida homes and commercial properties, handled by one crew from the first sketch to the ongoing care.</p>
+          <div class="hero-ctas">
+            <a class="btn btn-gold" href="#quote">Get a project quote</a>
+            <a class="btn btn-ghost" href="tel:+13059301922">Call (305) 930-1922</a>
+          </div>
+          <div class="hero-meta">
+            <span>Quoted per project, in writing</span><span class="dot" aria-hidden="true">·</span>
+            <span>Homes, HOAs, condominiums, plazas, malls and commercial properties</span><span class="dot" aria-hidden="true">·</span>
+            <span>One crew from design to upkeep</span>
+          </div>
+        </div>
+        <div class="scroll-cue" aria-hidden="true">Scroll</div>
       </div>
-    </form>
-  </div>
-</section>
 
-<section class="section">
-  <div class="wrap">
-    <p class="section-kicker">Good to know</p>
-    <h2>Landscaping questions</h2>
-    <div class="cm-faq">
-      <div class="cm-faq-item">
-        <h3>How much does a landscaping project cost?</h3>
-        <p>Every project is custom, so we do not publish prices for landscaping. The size of the area, the materials you pick, and the condition of the yard all change the number. What we can promise: you get an exact written quote after the walkthrough, before any work begins, and that is the price.</p>
-      </div>
-      <div class="cm-faq-item">
-        <h3>What happens on the walkthrough?</h3>
-        <p>We come out, look at the space with you, and talk through what you want. We take photos and measurements, then put the written quote together. There is no charge for the walkthrough and no pressure to decide on the spot.</p>
-      </div>
-      <div class="cm-faq-item">
-        <h3>Do you maintain it after the build?</h3>
-        <p>Yes. Most customers add the finished yard to a regular maintenance plan, so the same company that designed and built it keeps it looking right.</p>
-      </div>
-      <div class="cm-faq-item">
-        <h3>Can you work with a project I already started?</h3>
-        <p>Usually, yes. If you have pavers in and want the stone and gravel arranged to finish the look, or beds that need a proper design, reach out and tell us where things stand. We will tell you honestly what we can do.</p>
-      </div>
-    </div>
-    <div style="display:flex;gap:14px;flex-wrap:wrap;justify-content:center;margin-top:36px">
-      <a class="btn btn-gold btn-lg" href="#talk">Tell us about your project</a>
-      <a class="btn btn-outline btn-lg" href="tel:+13059301922">Call (305) 930-1922</a>
-    </div>
-  </div>
-</section>
+      <!-- Manifesto -->
+      <section class="manifesto">
+        <img class="bg" src="images/landscaping-cinematic/family.webp" alt="A family laughing together on a patio sofa in a landscaped South Florida backyard, with a pool, palms, and tropical plantings around them" />
+        <div class="shade" aria-hidden="true"></div>
+        <div class="wrap">
+          <div class="manifesto-text">
+            <div class="gold-rule rv"></div>
+            <h2 class="rv rv-d1">A yard should feel like <em>somewhere</em>,<br />not like a chore.</h2>
+            <p class="rv rv-d2">PrimeGuard designs, builds, and maintains outdoor spaces across South Florida. One company, one point of contact, and a written quote you approve before any work starts.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Services: photo header blocks that fade into the titles -->
+      <section style="padding-top: 30px;" aria-labelledby="svc-h">
+        <div class="wrap">
+          <div class="sec-head rv">
+            <div class="gold-rule"></div>
+            <h2 id="svc-h">What we build</h2>
+            <p>From a single garden bed to a full property makeover, every project starts with a walkthrough and ends with a written quote. No surprises, no guesswork.</p>
+          </div>
+          <div class="svc-list">
+            <article class="svc rv">
+              <figure class="svc-photo"><img src="images/landscaping-cinematic/svc-design.webp" alt="Stone garden path winding through tropical plantings toward a home" loading="lazy" /></figure>
+              <div class="svc-body">
+                <div class="svc-head">
+                  <h3>Garden design and installs</h3>
+                  <span class="tag">Design + install</span>
+                </div>
+                <p>New planting beds, tropical and native plantings, and full garden layouts planned around your home, your light, and how you actually use the yard.</p>
+              </div>
+            </article>
+            <article class="svc rv">
+              <figure class="svc-photo"><img src="images/landscaping-cinematic/svc-outdoor.webp" alt="Paver patio with a vine covered pergola, outdoor seating, and dining area" loading="lazy" /></figure>
+              <div class="svc-body">
+                <div class="svc-head">
+                  <h3>Pavers and stonework</h3>
+                  <span class="tag">Patios · Walkways · Driveways</span>
+                </div>
+                <p>Patios, walkways, driveways, and pool decks in stone and pavers, set on a proper base so they stay level and clean for years.</p>
+              </div>
+            </article>
+            <article class="svc rv">
+              <figure class="svc-photo"><img src="images/landscaping-cinematic/svc-rock.webp" alt="Decorative rock beds with tropical plantings along a home" loading="lazy" /></figure>
+              <div class="svc-body">
+                <div class="svc-head">
+                  <h3>Gravel and lava rock beds</h3>
+                  <span class="tag">Low maintenance</span>
+                </div>
+                <p>Decorative gravel and lava rock beds that cut down on mowing and watering while giving the property a finished, high end look.</p>
+              </div>
+            </article>
+            <article class="svc rv">
+              <figure class="svc-photo"><img src="images/landscaping-cinematic/svc-lawn.webp" alt="Freshly striped, well kept green lawn" loading="lazy" /></figure>
+              <div class="svc-body">
+                <div class="svc-head">
+                  <h3>Hedge and tree work</h3>
+                  <span class="tag">Shaping · Trimming · Planters</span>
+                </div>
+                <p>Shaping, trimming, and cleanup for hedges, shrubs, and trees, plus planters and garden features that finish the picture.</p>
+              </div>
+            </article>
+          </div>
+          <p class="also-line rv"><strong>Also on the truck:</strong> yard cleanups <span class="dot">·</span> planters and garden features <span class="dot">·</span> lawn care and edging <span class="dot">·</span> pressure washing <span class="dot">·</span> holiday light installation</p>
+        </div>
+      </section>
+
+      <!-- Before and after: the one visual feature -->
+      <section class="ba-sec" aria-labelledby="ba-h">
+        <div class="wrap">
+          <div class="sec-head center rv">
+            <div class="gold-rule"></div>
+            <h2 id="ba-h">Before and after</h2>
+            <p>Drag the handle. This is where most projects start: a good property, waiting to be brought back.</p>
+          </div>
+          <div class="ba rv" id="ba-box" style="--pos: 55%;">
+            <img class="before-img" src="images/landscaping-cinematic/slider-before.webp" alt="Illustrated before view of a South Florida yard: dull patchy grass, tired mulch beds, and a leaf littered walkway" />
+            <img class="after-img" src="images/landscaping-cinematic/slider-after.webp" alt="Illustrated after view of the same yard in natural light: a tidy green lawn, clean gray rock beds, and neat tropical planting" />
+            <span class="tagb tag-before">Before</span>
+            <span class="tagb tag-after">After</span>
+            <div class="divider"></div>
+            <div class="handle" aria-hidden="true"></div>
+            <input type="range" id="ba-range" min="0" max="100" value="55" aria-label="Slide to compare the before and after photos" />
+          </div>
+          <p class="ba-caption rv">Illustrated transformation: the same house and yard, reimagined the PrimeGuard way.</p>
+        </div>
+      </section>
+
+      <!-- Process: light editorial section, photo strip header -->
+      <section class="process" aria-labelledby="how-h">
+        <div class="wrap">
+          <figure class="process-photo rv">
+            <img src="images/landscaping-cinematic/svc-design.webp" alt="Stone garden path winding through tropical plantings toward a home" loading="lazy" />
+            <figcaption class="process-photo-title">
+              <div class="gold-rule"></div>
+              <h2 id="how-h">How a project runs</h2>
+              <p>One point of contact, and a price you approve before any work starts.</p>
+            </figcaption>
+          </figure>
+          <div class="steps">
+            <div class="step rv">
+              <h3>Walkthrough and design</h3>
+              <p>We come out, look at the property with you, and talk through what you want: the look, the plants, the materials, and what it should be like to live with.</p>
+            </div>
+            <div class="step rv rv-d1">
+              <h3>The build</h3>
+              <p>You approve the exact written quote before any work starts. Then our own crews build it, and you get before and after photos as the work goes.</p>
+            </div>
+            <div class="step rv rv-d2">
+              <h3>We maintain it</h3>
+              <p>The same company that designed and built it keeps it looking right on a regular plan, so it stays as good as the day we finish.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Areas -->
+      <section class="areas-sec" aria-labelledby="areas-h">
+        <div class="wrap">
+          <div class="sec-head rv">
+            <div class="gold-rule"></div>
+            <h2 id="areas-h">Where we work</h2>
+            <p>Landscaping and lawn care across Miami-Dade and Broward, with project work focused on these neighborhoods:</p>
+          </div>
+          <div class="areas rv">
+            <span>Coral Gables</span>
+            <span>Pinecrest</span>
+            <span>Coconut Grove</span>
+            <span>Key Biscayne</span>
+            <span>Miami Beach</span>
+            <span>Palmetto Bay</span>
+            <span>Southwest Ranches</span>
+            <span>Weston</span>
+            <span>Parkland</span>
+            <span>Plantation Acres</span>
+          </div>
+          <p class="areas-note rv">Outside the list? Call us. If we can do the job right, we will tell you, and if we cannot, we will tell you that too.</p>
+        </div>
+      </section>
+
+      <!-- FAQ -->
+      <section class="faq-sec" aria-labelledby="faq-h">
+        <div class="wrap">
+          <div class="sec-head rv">
+            <div class="gold-rule"></div>
+            <h2 id="faq-h">Common questions</h2>
+          </div>
+          <div class="faq rv">
+            <details>
+              <summary>How much does a landscaping project cost?</summary>
+              <p>Every project is quoted individually after a walkthrough, because materials and scope drive the price. You approve an exact written quote before any work begins, and that is the price you pay.</p>
+            </details>
+            <details>
+              <summary>Do you handle both the install and the upkeep?</summary>
+              <p>Yes. Design, build, and maintain is the whole point: the same company that installs your garden can keep it on a biweekly lawn care plan, with hedge and tree work as needed.</p>
+            </details>
+            <details>
+              <summary>Do you work on commercial properties?</summary>
+              <p>Yes, PrimeGuard handles both residential and commercial landscaping and grounds care. Call (305) 930-1922 and tell us about the property.</p>
+            </details>
+          </div>
+        </div>
+      </section>
+
+      <!-- Quote -->
+      <section class="quote-sec" id="quote" aria-labelledby="quote-h">
+        <div class="wrap">
+          <div class="quote rv">
+            <div class="intro">
+              <div class="gold-rule"></div>
+              <h2 id="quote-h">Tell us about your project</h2>
+              <p>Send a few details and we will set up a walkthrough. The more you tell us about what you have in mind, the sharper the quote.</p>
+              <p class="call-big">Prefer to talk?<br /><a href="tel:+13059301922">(305) 930-1922</a></p>
+              <p class="custom-note"><strong>Every project is priced custom.</strong> No two properties are the same, so there is no flat price list. We walk the property with you, work out the right plan, and quote it exactly, in writing.</p>
+            </div>
+            <form id="landscapingForm" novalidate>
+              <div class="row">
+                <div class="field">
+                  <label for="lf-name">Name</label>
+                  <input id="lf-name" type="text" name="name" autocomplete="name" required />
+                </div>
+                <div class="field">
+                  <label for="lf-phone">Phone</label>
+                  <input id="lf-phone" type="tel" name="phone" autocomplete="tel" required />
+                </div>
+              </div>
+              <div class="row">
+                <div class="field">
+                  <label for="lf-email">Email</label>
+                  <input id="lf-email" type="email" name="email" autocomplete="email" />
+                </div>
+                <div class="field">
+                  <label for="lf-property">Property address</label>
+                  <input id="lf-property" type="text" name="property" autocomplete="street-address" required />
+                </div>
+              </div>
+              <div class="field">
+                <label for="lf-idea">What do you have in mind?</label>
+                <textarea id="lf-idea" name="idea" placeholder="A rock bed out front, a paver patio in back, new planters by the entry, tell us in your own words."></textarea>
+              </div>
+              <label style="display:none">Company
+                <input type="text" name="company" tabindex="-1" autocomplete="off" />
+              </label>
+              <button class="btn btn-gold" type="submit" id="landscapingSubmit" style="width: 100%;">Send it over</button>
+              <p class="form-note">No forms that vanish into a void. Send this over and a real person from our local team gets back to you to talk it through and set up the walkthrough.</p>
+              <p class="cm-status" id="landscapingStatus" role="status"></p>
+            </form>
+          </div>
+        </div>
+      </section>
+
+</div>
 </main>
 
 <script>
@@ -386,36 +755,27 @@
 </script>
 
 <!-- ================= FOOTER ================= -->
-<footer class="site-footer">
-  <div class="wrap footer-inner">
-    <div class="footer-brand">
-      <img src="assets/primeguard-logo-gold-badge.png" alt="PrimeGuard Preservation LLC logo">
-      <p>PrimeGuard Preservation LLC<br><span data-area></span></p>
-    </div>
-    <div class="footer-contact">
-      <a data-phone-href href="#"><span data-phone></span></a>
-      <a data-email-href href="#"><span data-email></span></a>
-      <span data-hours></span>
-    </div>
-    <nav class="footer-links" aria-label="Footer">
-      <a href="index.html#services" data-i18n="nav_services">Services</a>
-      <a href="plans.html" data-i18n="nav_plans">Plans</a>
-      <a href="work.html" data-i18n="nav_work">Work</a>
-      <a href="reviews.html" data-i18n="nav_reviews">Reviews</a>
-      <a href="faq.html" data-i18n="nav_faq">FAQ</a>
-      <a href="referrals.html" data-i18n="nav_referrals">Referrals</a>
-      <a href="government.html" data-i18n="nav_government">Government</a>
-      <a href="commercial.html">Commercial</a>
-      <a href="index.html#about" data-i18n="nav_about">About</a>
-      <a href="index.html#contact" data-i18n="nav_contact">Contact</a>
-      <a href="careers.html" data-i18n="nav_careers">Careers</a>
-      <a href="vendor-register.html">Vendor registration</a>
-      <a href="account.html">Account</a>
-      <a href="#" class="pg-get-app">📲 Get the app</a>
+<div class="sk">
+<footer>
+  <div class="wrap">
+    <img class="fshield" src="assets/primeguard-logo-gold-badge.png" alt="PrimeGuard Preservation LLC logo">
+    <div class="fname">PrimeGuard Preservation LLC</div>
+    <div class="ftag">Landscaping · Lawn Care · Pressure Washing · Yard Cleanups</div>
+    <div class="frule" aria-hidden="true"></div>
+    <nav aria-label="Footer">
+      <a href="#svc-h">What we build</a>
+      <a href="#how-h">How a project runs</a>
+      <a href="#areas-h">Where we work</a>
+      <a href="#faq-h">Common questions</a>
+      <a href="#quote">Get a quote</a>
     </nav>
-    <p class="footer-copy">© <span id="year"></span> PrimeGuard Preservation LLC. <span data-i18n="footer_rights">All rights reserved.</span></p>
+    <div class="fphone"><a href="tel:+13059301922">(305) 930-1922</a></div>
+    <div class="fsite"><a href="https://primeguardmia.com">primeguardmia.com</a></div>
+    <p class="fareas"><span class="fareas-label">Serving</span><span class="fa">Coral Gables</span><span class="dot" aria-hidden="true">·</span><span class="fa">Pinecrest</span><span class="dot" aria-hidden="true">·</span><span class="fa">Coconut Grove</span><span class="dot" aria-hidden="true">·</span><span class="fa">Key Biscayne</span><span class="dot" aria-hidden="true">·</span><span class="fa">Miami Beach</span><span class="dot" aria-hidden="true">·</span><span class="fa">Palmetto Bay</span><span class="dot" aria-hidden="true">·</span><span class="fa">Southwest Ranches</span><span class="dot" aria-hidden="true">·</span><span class="fa">Weston</span><span class="dot" aria-hidden="true">·</span><span class="fa">Parkland</span><span class="dot" aria-hidden="true">·</span><span class="fa">Plantation Acres</span></p>
+    <div class="fcopy">© 2026 PrimeGuard Preservation LLC. All rights reserved.</div>
   </div>
 </footer>
+</div>
 
 <!-- Sticky mobile call bar -->
 <div class="mobile-callbar">
@@ -503,5 +863,25 @@
 <script src="site.js?v=45"></script>
 <script src="human-chat.js"></script>
 <script src="traffic-beacon.js?v=1"></script>
+<script>
+(function () {
+  var io = ("IntersectionObserver" in window) ? new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); }
+    });
+  }, { threshold: 0.12 }) : null;
+  document.querySelectorAll(".rv").forEach(function (el) {
+    if (io) { io.observe(el); } else { el.classList.add("in"); }
+  });
+
+  var baRange = document.getElementById("ba-range");
+  var baBox = document.getElementById("ba-box");
+  if (baRange && baBox) {
+    baRange.addEventListener("input", function () {
+      baBox.style.setProperty("--pos", baRange.value + "%");
+    });
+  }
+})();
+</script>
 </body>
 </html>
