@@ -70,6 +70,8 @@
   .qs-pay { background: rgba(201,162,39,.09); border: 1px solid rgba(201,162,39,.3); border-radius: 14px; padding: 18px; margin-top: 22px; }
   .qs-pay-done { background: rgba(46,140,70,.1); border-color: rgba(46,140,70,.35); }
   .qs-pay-btn { width: 100%; margin-top: 12px; }
+  .qs-autopay-btn { display: inline-block; margin-top: 10px; text-decoration: none; }
+  .qs-autopay-panel { margin-top: 16px; border-top: 1px solid rgba(16,28,38,.12); padding-top: 14px; }
   .qs-pay-btn:disabled { opacity: .55; cursor: wait; }
   .qs-help { text-align: center; color: #43545f; font-size: .92rem; margin-top: 16px; }
   .qs-help a { color: #8a6d14; font-weight: 700; }
@@ -159,6 +161,9 @@
             <input type="radio" name="qs-pay" value="deposit20">
             <span><strong id="qs-opt-dep-t"></strong><span class="qs-opt-d" id="qs-opt-dep-d"></span></span>
           </label>
+          <div class="qs-opt" id="qs-opt-autopay" style="display:none">
+            <span><strong id="qs-opt-autopay-t"></strong><span class="qs-opt-d" id="qs-opt-autopay-d"></span><a class="btn btn-gold qs-autopay-btn" id="qs-opt-autopay-a" href="#" target="_blank" rel="noopener">Set up autopay</a></span>
+          </div>
 
           <h2 class="qs-h2" data-qs-i18n="sign_h">Sign to accept</h2>
           <label class="qs-lab" data-qs-i18n="email_label">Your email
@@ -228,7 +233,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="config.js?v=21"></script>
-<script src="quote-sign.js?v=18"></script>
+<script src="quote-sign.js?v=19"></script>
 <script src="site.js?v=45"></script>
 <script src="human-chat.js"></script>
 </body>

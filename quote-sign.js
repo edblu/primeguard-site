@@ -107,6 +107,11 @@
       dep_t_pre: "Pay 20% deposit to schedule: ",
       now_word: " now",
       dep_d: "{dep} today, and the {balance} balance is due when the job is done.",
+      autopay_t: "Set up monthly autopay: ",
+      autopay_d: "Bank account (ACH) through Stripe. Opens in a new tab and takes about a minute. Your monthly payment then runs automatically, no Zelle needed each month.",
+      autopay_btn: "Set up autopay",
+      autopay_panel_h: "Set up monthly autopay",
+      autopay_panel_d: " a month from your bank account (ACH). Set it up now and your plan runs on autopay.",
       service: "Service",
       subtotal: "Subtotal",
       discount: "Discount",
@@ -183,6 +188,11 @@
       dep_t_pre: "Pague el 20% de depósito para programar: ",
       now_word: " ahora",
       dep_d: "{dep} hoy, y el saldo de {balance} se paga cuando el trabajo esté terminado.",
+      autopay_t: "Active el pago automático mensual: ",
+      autopay_d: "Cuenta bancaria (ACH) a través de Stripe. Se abre en una pestaña nueva y toma aproximadamente un minuto. Su pago mensual se realizará automáticamente, sin necesidad de Zelle cada mes.",
+      autopay_btn: "Activar el pago automático",
+      autopay_panel_h: "Active el pago automático mensual",
+      autopay_panel_d: " al mes desde su cuenta bancaria (ACH). Actívelo ahora y su plan funcionará con pago automático.",
       service: "Servicio",
       subtotal: "Subtotal",
       discount: "Descuento",
@@ -342,6 +352,18 @@
     return { total: total, due: due, dep: dep, balance: Math.round((total - due) * 100) / 100 };
   }
 
+  // Recurring autopay block: rendered ONLY when the quote doc carries
+  // an autopayLink (set by the office at enrollment). Quotes without
+  // one render exactly as before.
+  function autopayPanelHtml(q) {
+    if (!q || !q.autopayLink) return "";
+    var amt = money(Number(q.autopayAmount) || 0);
+    return '<div class="qs-autopay-panel">' +
+      '<p class="qs-meta"><strong>' + L("autopay_panel_h") + "</strong></p>" +
+      '<p class="qs-meta"><strong>' + esc(amt) + "</strong>" + L("autopay_panel_d") + "</p>" +
+      '<a class="btn btn-gold qs-pay-btn" href="' + esc(q.autopayLink) + '" target="_blank" rel="noopener">' + L("autopay_btn") + "</a></div>";
+  }
+
   function payPanelHtml(q, paidReturn) {
     if (paidReturn === "1") {
       return '<div class="qs-pay qs-pay-done">' +
@@ -352,7 +374,7 @@
     if (choiceOf(q) === "onCompletion") {
       return '<div class="qs-pay">' +
         '<h2 class="qs-h2" style="margin-top:0">' + L("nothing_due_title") + "</h2>" +
-        '<p class="qs-meta"><strong>' + esc(money(d.total)) + L("due_only_done") + "</strong>" + L("due_rest") + "</p></div>";
+        '<p class="qs-meta"><strong>' + esc(money(d.total)) + L("due_only_done") + "</strong>" + L("due_rest") + "</p>" + autopayPanelHtml(q) + "</div>";
     }
     var amountLine = d.dep
       ? "<strong>" + esc(money(d.due)) + L("due_today_suffix") + "</strong> " + L("balance_due").replace("{balance}", esc(money(d.balance)))
@@ -364,6 +386,7 @@
       '<p class="qs-meta" style="font-size:1.15em"><strong>primeguardllc.office@pgpbiz.com</strong></p>' +
       '<p class="qs-meta">' + L("zelle_steps").replace("{amount}", "<strong>" + esc(money(d.due)) + "</strong>") + "</p>" +
       '<p class="qs-meta">' + L("no_zelle") + "</p>" +
+      autopayPanelHtml(q) +
       "</div>";
   }
 
@@ -483,6 +506,24 @@
     function paintFullD() { $("qs-opt-full-d").textContent = L("full_rest"); }
     paintFullD();
 
+    // Recurring autopay option in the payment step: shown ONLY when
+    // the quote doc carries an autopayLink. It is a link card, not a
+    // radio: the full / deposit choice and the sign update are
+    // unchanged, and the card opens the Stripe ACH enrollment in a
+    // new tab. Quotes without an autopayLink never see it.
+    function paintAutopay() {
+      var box = $("qs-opt-autopay");
+      if (!box) return;
+      if (!q.autopayLink) { box.style.display = "none"; return; }
+      $("qs-opt-autopay-t").textContent = L("autopay_t") + money(Number(q.autopayAmount) || 0) + " / month";
+      $("qs-opt-autopay-d").textContent = L("autopay_d");
+      var a = $("qs-opt-autopay-a");
+      a.setAttribute("href", q.autopayLink);
+      a.textContent = L("autopay_btn");
+      box.style.display = "";
+    }
+    paintAutopay();
+
     // Email capture: pre-fill from the quote doc when we already have
     // one (the office sets customerEmail when the quote is built; older
     // quotes may only carry it inside contact / customerContact).
@@ -559,6 +600,7 @@
       paintExpiry();
       paintRecs();
       paintFullD();
+      paintAutopay();
       paintOnComp();
       if (btn.textContent === QS.en.sign_btn || btn.textContent === QS.es.sign_btn) btn.textContent = L("sign_btn");
       else if (btn.textContent === QS.en.signing || btn.textContent === QS.es.signing) btn.textContent = L("signing");
