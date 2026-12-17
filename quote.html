@@ -85,6 +85,30 @@
   .qdone .qcheck { width: 84px; height: 84px; margin: 0 auto 20px; display: flex; align-items: center; justify-content: center; font-size: 3rem; color: #e8bd4e; }
   .qdone h3 { font-size: 1.6rem; margin-bottom: 10px; }
   .qdone .qref { display: inline-block; margin: 12px 0 18px; padding: 10px 22px; border-radius: 999px; border: 1px solid rgba(212,168,67,.5); color: var(--gold-bright); font-weight: 800; letter-spacing: .08em; }
+  .qearly { margin-top: 26px; padding: 20px; border-radius: 16px; border: 1px solid rgba(212,168,67,.35); background: rgba(212,168,67,.05); }
+  .qearly-title { font-weight: 700; font-size: 1.02rem; margin: 0 0 6px; }
+  .qearly-sub { font-size: .88rem; color: var(--muted); margin: 0 0 14px; line-height: 1.5; font-weight: 400; }
+  .qearly-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .qearly-row label { display: block; font-size: .9rem; font-weight: 600; }
+  .qearly-row input { margin-top: 6px; width: 100%; padding: 13px 15px; border-radius: 12px; border: 1px solid rgba(255,255,255,.12); background: rgba(255,255,255,.04); color: var(--text); font-size: 1rem; font-family: inherit; box-sizing: border-box; }
+  .qearly-msg { font-size: .88rem; color: var(--gold-bright); margin: 12px 0 0; font-weight: 600; }
+  @media (max-width: 560px) { .qearly-row { grid-template-columns: 1fr; } }
+  .qchips { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+  .qtrust { margin: 0 0 22px; padding: 18px; border-radius: 16px; border: 1px solid rgba(212,168,67,.3); background: rgba(255,255,255,.03); }
+  .qtrust-stars { color: #c9a227; font-size: 1rem; letter-spacing: .25em; margin-bottom: 6px; }
+  .qtrust blockquote { margin: 0 0 4px; font-size: .95rem; line-height: 1.55; }
+  .qtrust figcaption { font-size: .82rem; color: var(--muted); margin-bottom: 14px; }
+  .qtrust figcaption strong { color: var(--text); display: block; font-size: .88rem; }
+  .qtrust figure { margin: 0; }
+  .qcall { display: inline-flex; margin-top: 16px; }
+  .qdone .qtrust { text-align: left; max-width: 560px; margin: 22px auto 0; }
+  .qballpark-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 60; background: rgba(13,13,15,.96); border-top: 1px solid rgba(212,168,67,.5); box-shadow: 0 -12px 34px rgba(0,0,0,.5); padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); }
+  .qbp-inner { max-width: 1100px; margin: 0 auto; display: flex; align-items: center; gap: 14px; justify-content: space-between; }
+  .qbp-text { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; min-width: 0; }
+  .qbp-label { font-size: .72rem; text-transform: uppercase; letter-spacing: .16em; color: var(--gold); font-weight: 700; }
+  .qbp-price { font-size: 1.5rem; font-weight: 800; color: var(--gold-bright); line-height: 1; }
+  .qbp-unit { font-size: .82rem; color: var(--muted); }
+  @media (max-width: 560px) { .qbp-price { font-size: 1.25rem; } .qbp-label { width: 100%; } }
   @media (max-width: 900px) {
     .quote-grid { grid-template-columns: 1fr; }
     .quote-est { position: static; order: -1; }
@@ -157,6 +181,15 @@
         <div class="quote-main">
           <div class="qstep" id="qstep1">
             <div class="qsvc-grid" id="qsvcGrid"></div>
+            <div class="qearly" id="qEarlyCapture">
+              <p class="qearly-title">Want us to hold your spot?</p>
+              <p class="qearly-sub">Leave your phone and we will follow up with your quote, even if you stop here.</p>
+              <div class="qearly-row">
+                <label>Your name<input type="text" id="qEarlyName" autocomplete="name" placeholder="Your name"></label>
+                <label>Phone<input type="tel" id="qEarlyPhone" autocomplete="tel" placeholder="(305) 555-1234"></label>
+              </div>
+              <p class="qearly-msg" id="qEarlyMsg" hidden></p>
+            </div>
             <div class="qnav">
               <button type="button" class="btn btn-gold" id="qstep1Next" disabled>Continue</button>
             </div>
@@ -164,12 +197,19 @@
 
           <div class="qstep" id="qstep2" hidden>
             <div class="qq">
-              <p>Tell us exactly what you want done</p>
+              <p>Tell us about the job <span style="color:var(--muted);font-weight:400;font-size:.85rem">(optional, skip if you like)</span></p>
+              <div class="qchips" id="qDetailChips">
+                <button type="button" class="qopt qchip" data-chip="Overgrown">Overgrown</button>
+                <button type="button" class="qopt qchip" data-chip="Gate access">Gate access</button>
+                <button type="button" class="qopt qchip" data-chip="Dogs on property">Dogs on property</button>
+                <button type="button" class="qopt qchip" data-chip="Corner lot">Corner lot</button>
+                <button type="button" class="qopt qchip" data-chip="HOA rules">HOA rules</button>
+              </div>
               <textarea id="qDetailText" rows="6" class="qtextarea" placeholder="Tell us exactly what you want done: what needs doing, where on the property, how big the area is, anything tricky we should know, and how we get in (gate, dogs, etc.). The more detail, the more accurate your quote."></textarea>
             </div>
             <div class="qq">
               <p>Show us <span style="color:var(--muted);font-weight:400;font-size:.85rem">(optional)</span></p>
-              <p style="font-size:.88rem;color:var(--muted);margin:0 0 12px;font-weight:400">Show us: add photos or a short video of the area so we can see exactly what you mean.</p>
+              <p style="font-size:.88rem;color:var(--muted);margin:0 0 12px;font-weight:400">Optional, skip if you like. Photos or a short video help us price it tighter, but they are not required.</p>
               <p style="font-size:.9rem;margin:0 0 6px">📷 Photos</p>
               <input type="file" id="qPhotos" accept="image/*" multiple class="qfile">
               <div class="qthumbs" id="qPhotoPreview"></div>
@@ -188,6 +228,18 @@
           </div>
 
           <div class="qstep" id="qstep3" hidden>
+            <div class="qtrust">
+              <figure>
+                <div class="qtrust-stars" aria-label="5 out of 5 stars">&#9733;&#9733;&#9733;&#9733;&#9733;</div>
+                <blockquote>&ldquo;Thx for the pics and video. I confirmed with the lady and looks great.&rdquo;</blockquote>
+                <figcaption><strong>Mike Alladina</strong><span>Yard cleanup &middot; Miami Gardens</span></figcaption>
+              </figure>
+              <figure>
+                <div class="qtrust-stars" aria-label="5 out of 5 stars">&#9733;&#9733;&#9733;&#9733;&#9733;</div>
+                <blockquote>&ldquo;Thanks so much! Your team is fantastic.&rdquo;</blockquote>
+                <figcaption><strong>Zisi Blatt</strong><span>Cleanup &amp; garden work &middot; North Miami Beach</span></figcaption>
+              </figure>
+            </div>
             <form class="qform" id="quoteForm" novalidate>
               <div class="row2">
                 <label>Full name<input type="text" name="name" required autocomplete="name" placeholder="Your name"></label>
@@ -218,6 +270,7 @@
                 <button type="submit" class="btn btn-gold btn-lg" id="quoteSubmit">Request my exact quote</button>
               </div>
             </form>
+            <a class="btn btn-outline qcall" href="tel:+13059301922">Rather talk to a person? Call (305) 930-1922</a>
           </div>
 
           <div class="qstep qdone" id="qstepDone" hidden>
@@ -226,6 +279,18 @@
             <p class="section-lead" id="qdoneMsg">We'll call you shortly to confirm your exact quote.</p>
             <div><span class="qref" id="qdoneRef"></span></div>
             <p class="quote-note">Your ballpark: <strong id="qdonePrice" style="color:var(--gold-bright)"></strong>. Final quote confirmed before we start. No surprises.</p>
+            <div class="qtrust">
+              <figure>
+                <div class="qtrust-stars" aria-label="5 out of 5 stars">&#9733;&#9733;&#9733;&#9733;&#9733;</div>
+                <blockquote>&ldquo;Thx for the pics and video. I confirmed with the lady and looks great.&rdquo;</blockquote>
+                <figcaption><strong>Mike Alladina</strong><span>Yard cleanup &middot; Miami Gardens</span></figcaption>
+              </figure>
+              <figure>
+                <div class="qtrust-stars" aria-label="5 out of 5 stars">&#9733;&#9733;&#9733;&#9733;&#9733;</div>
+                <blockquote>&ldquo;Thanks so much! Your team is fantastic.&rdquo;</blockquote>
+                <figcaption><strong>Zisi Blatt</strong><span>Cleanup &amp; garden work &middot; North Miami Beach</span></figcaption>
+              </figure>
+            </div>
           </div>
         </div>
 
@@ -257,6 +322,16 @@
       <p class="qhiw-more"><a href="how-it-works.html">Read the full process →</a></p>
     </div>
   </section>
+
+  <div class="qballpark-bar" id="qBallparkBar" hidden>
+    <div class="qbp-inner">
+      <div class="qbp-text">
+        <span class="qbp-label">Your ballpark so far</span>
+        <strong class="qbp-price" id="qBallparkPrice"></strong>
+        <span class="qbp-unit" id="qBallparkUnit"></span>
+      </div>
+    </div>
+  </div>
 </main>
 
 <footer class="site-footer">
@@ -293,7 +368,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="config.js?v=21"></script>
 <script src="lawn-pricing.js?v=1"></script>
-<script src="quote.js?v=8"></script>
+<script src="quote.js?v=9"></script>
 <script src="human-chat.js"></script>
 <!-- PWA install module only: this page runs its own Firebase stack, so site.js loads in PWA-only mode (no site behaviors / i18n). -->
 <script>window.__PG_PWA_ONLY__ = true;</script>

@@ -30,9 +30,31 @@
       q1: { label: "How big is the job?", opts: ["Small fix", "A few items", "Full punch list"] }, base: [65, 140, 280],
       q2: { label: "What kind of work?", opts: [["Repairs & fixes", 1], ["Installations", 1.15], ["Painting & drywall", 1.25], ["Multiple trades", 1.6]] },
       q3: { label: "When do you need it?", opts: ["As soon as possible", "This week", "I'm flexible"] },
-      detailPh: "e.g. Kitchen faucet leaks, two holes in the drywall, install a ceiling fan..." }
+      detailPh: "e.g. Kitchen faucet leaks, two holes in the drywall, install a ceiling fan..." },
+    /* Custom-quoted services: no invented prices. The wizard collects the
+       job details and the office prices them after review. */
+    "yard-cleanup": { name: "Yard Cleanup", img: "assets/work-1-after.jpg", custom: true, unit: "per project",
+      q1: { label: "How big is the yard?", opts: ["Small yard", "Medium yard", "Large yard"] },
+      q2: { label: "How overgrown is it?", opts: [["Light cleanup", 1], ["Moderately overgrown", 1], ["Heavily overgrown", 1]] },
+      q3: { label: "When do you need it?", opts: ["As soon as possible", "This week", "I'm flexible"] },
+      detailPh: "e.g. Back yard is overgrown, palm fronds and branches piled by the fence, haul everything away..." },
+    "hedge-tree": { name: "Hedge & Tree Work", img: "assets/work-2-after.jpg", custom: true, unit: "per project",
+      q1: { label: "What are we trimming?", opts: ["Hedges only", "Small trees", "Hedges and trees"] },
+      q2: { label: "One-time or regular?", opts: [["One-time trim", 1], ["Part of regular upkeep", 1]] },
+      q3: { label: "When do you need it?", opts: ["As soon as possible", "This week", "I'm flexible"] },
+      detailPh: "e.g. Front hedges are over the windows, two small palms need trimming..." },
+    "landscaping-project": { name: "Landscaping Project", img: "assets/careers-crew.jpg", custom: true, unit: "per project",
+      q1: { label: "What kind of project?", opts: ["New planted beds", "Rock and mulch beds", "Full yard makeover"] },
+      q2: { label: "Do you have a design in mind?", opts: [["Yes, I know what I want", 1], ["I need design help", 1]] },
+      q3: { label: "When do you want to start?", opts: ["As soon as possible", "In the next few weeks", "I'm flexible"] },
+      detailPh: "e.g. New tropical beds along the front, rock border, fresh mulch everywhere..." },
+    "holiday-lights": { name: "Holiday Lights", img: "assets/quote-bg.jpg", custom: true, unit: "per home",
+      q1: { label: "What size home?", opts: ["One story", "Two story", "Larger home"] },
+      q2: { label: "What do you need?", opts: [["Install only, I have lights", 1], ["Install and supply lights", 1], ["Install, takedown and storage", 1]] },
+      q3: { label: "When should we install?", opts: ["As soon as possible", "Before the holidays", "I'm flexible"] },
+      detailPh: "e.g. Roofline across the front, one palm wrapped, warm white lights..." }
   };
-  var ORDER = ["lawn-care", "pressure-washing", "junk-removal", "make-ready-cleaning", "handyman"];
+  var ORDER = ["lawn-care", "pressure-washing", "junk-removal", "make-ready-cleaning", "handyman", "yard-cleanup", "hedge-tree", "landscaping-project", "holiday-lights"];
 
   var svcKey = null, svcKeys = [], q1i = 1, q2i = 0, q3i = 2, shownPrice = 0, answered = false;
 
@@ -78,6 +100,7 @@
     if (!svcKey) return 0;
     if (lawnActive()) return lawnQuote.customerPrice;
     var c = QUOTE_SVCS[svcKey];
+    if (c.custom) return 0;
     return Math.max(25, Math.round(c.base[q1i] * c.q2.opts[q2i][1] / 5) * 5);
   }
 
@@ -116,6 +139,7 @@
   }
 
   function renderEstimate() {
+    updateBallparkBar();
     var lines = $("quoteLines");
     lines.innerHTML = "";
     if (lawnActive()) {
@@ -145,6 +169,17 @@
       return;
     }
     var c = QUOTE_SVCS[svcKey];
+    if (c.custom) {
+      $("quotePrice").textContent = "Custom";
+      shownPrice = 0;
+      $("quoteUnit").textContent = "custom quote · priced after we review";
+      [[ "Service", selectedNames().join(", ") ],
+       [ "Pricing", "Custom quote, confirmed before we start" ]].forEach(function (row) {
+        var d = el("div"), a = el("span", null, row[0]), b = el("b", null, row[1]);
+        d.appendChild(a); d.appendChild(b); lines.appendChild(d);
+      });
+      return;
+    }
     if (!answered) {
       animatePrice(c.from);
       $("quotePrice").textContent = "$" + c.from;
@@ -167,15 +202,104 @@
     });
   }
 
+  var curStep = 1;
+
   function goStep(n) {
+    curStep = n;
     [1, 2, 3].forEach(function (i) { $("qstep" + i).hidden = i !== n; });
     $("qstepDone").hidden = true;
+    if (n === 3) {
+      var en = $("qEarlyName"), ep = $("qEarlyPhone"), f = $("quoteForm");
+      if (f) {
+        if (en && en.value.trim() && !f.name.value.trim()) f.name.value = en.value.trim();
+        if (ep && ep.value.trim() && !f.phone.value.trim()) f.phone.value = ep.value.trim();
+      }
+    }
     document.querySelectorAll("#quoteSteps li").forEach(function (li) {
       var s = parseInt(li.getAttribute("data-goto"), 10);
       li.classList.toggle("active", s === n);
       li.classList.toggle("done", s < n);
     });
+    updateBallparkBar();
     window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  /* ---------- Live ballpark bar (sticky bottom) ---------- */
+  function updateBallparkBar() {
+    var bar = $("qBallparkBar");
+    if (!bar) return;
+    var doneEl = $("qstepDone");
+    if (!svcKeys.length || (doneEl && !doneEl.hidden)) {
+      bar.hidden = true;
+      document.body.style.paddingBottom = "";
+      return;
+    }
+    bar.hidden = false;
+    document.body.style.paddingBottom = "92px";
+    var priceEl = $("qBallparkPrice"), unitEl = $("qBallparkUnit");
+    var anyCustom = selectedKeys().some(function (k) { return QUOTE_SVCS[k].custom; });
+    if (anyCustom) {
+      priceEl.textContent = "Custom quote";
+      unitEl.textContent = "priced after we review your job";
+    } else if (lawnActive()) {
+      priceEl.textContent = "$" + lawnQuote.customerPrice;
+      unitEl.textContent = "per visit · instant price";
+    } else if (svcKey) {
+      var c = QUOTE_SVCS[svcKey];
+      var amt = answered ? price() : c.from;
+      priceEl.textContent = "$" + amt;
+      unitEl.textContent = (answered ? "" : "starting at · ") + c.unit + " · ballpark";
+    }
+  }
+
+  /* ---------- Early name + phone capture (partial lead) ---------- */
+  var partialSent = false, partialRef = "";
+  function maybeSendPartialLead() {
+    if (partialSent) return;
+    var nameEl = $("qEarlyName"), phoneEl = $("qEarlyPhone");
+    if (!nameEl || !phoneEl) return;
+    var nm = nameEl.value.trim(), ph = phoneEl.value.trim();
+    if (ph.replace(/\D/g, "").length < 10) return;
+    partialSent = true;
+    partialRef = "PQ-" + Date.now().toString(36).toUpperCase().slice(-6);
+    var names = selectedNames();
+    var payload = {
+      type: "quote-request", status: "partial", ref: partialRef, referralCode: "",
+      service: names.join(", "), services: names,
+      estimate: 0, unit: "",
+      details: "Partial lead from the quote page. The visitor entered name and phone after picking services, then continued. Services so far: " + names.join(", "),
+      name: nm, phone: ph, email: "", address: "", date: "", referrer: "", hearAbout: "",
+      notes: "Partial: quote page, services so far: " + names.join(", "),
+      videos: [], videoLink: "",
+      message: "Partial quote page lead: " + nm + " (" + ph + ") started a quote for " + names.join(", ") + " but has not finished yet. Follow up to complete it.",
+      source: "quote-page-partial", page: location.pathname,
+      uid: currentUser ? currentUser.uid : null
+    };
+    if (fbDb) {
+      fbDb.collection("service_requests").add({
+        uid: currentUser ? currentUser.uid : null,
+        name: nm, phone: ph, email: "",
+        service: "Partial quote request " + partialRef + " - " + names.join(", "),
+        services: names,
+        message: payload.message, status: "partial",
+        photos: [], videos: [], videoLink: "",
+        source: "quote-page-partial", ref: partialRef, referralCode: "", estimate: 0,
+        hearAbout: "",
+        createdAt: firebase.firestore.FieldValue.serverTimestamp()
+      }).catch(function () {});
+    }
+    if (leadEndpoint) {
+      fetch(leadEndpoint, {
+        method: "POST", mode: "no-cors",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify(payload)
+      }).catch(function () {});
+    }
+    var msg = $("qEarlyMsg");
+    if (msg) {
+      msg.textContent = "Got it. We saved your info, so we can follow up with your quote even if you stop here.";
+      msg.hidden = false;
+    }
   }
 
   /* ---------- Step 1: service cards ---------- */
@@ -188,7 +312,7 @@
     var img = el("img"); img.src = c.img; img.alt = c.name; img.loading = "lazy";
     var bd = el("div", "qsvc-body");
     bd.appendChild(el("strong", null, c.name));
-    bd.appendChild(el("em", null, "from $" + c.from));
+    bd.appendChild(el("em", null, c.custom ? "Custom quote" : "from $" + c.from));
     b.appendChild(img); b.appendChild(bd);
     b.addEventListener("click", function () { toggleService(key); });
     grid.appendChild(b);
@@ -237,7 +361,9 @@
   }
 
   document.getElementById("qstep1Next").addEventListener("click", function () {
-    if (svcKeys.length) goStep(2);
+    if (!svcKeys.length) return;
+    maybeSendPartialLead();
+    goStep(2);
   });
 
   /* ---------- Step 2: questions ---------- */
@@ -396,6 +522,20 @@
   }
 
   /* ---------- Step 2: detail text + photos ---------- */
+  document.querySelectorAll("#qDetailChips .qchip").forEach(function (chip) {
+    chip.addEventListener("click", function () {
+      var ta = $("qDetailText");
+      if (!ta) return;
+      var phrase = chip.getAttribute("data-chip");
+      var cur = ta.value;
+      if (cur.toLowerCase().indexOf(phrase.toLowerCase()) === -1) {
+        ta.value = (cur && !/\s$/.test(cur) ? cur + " " : cur) + phrase + ". ";
+      }
+      chip.classList.add("active");
+      ta.focus();
+    });
+  });
+
   $("qPhotos").addEventListener("change", function () {
     var prev = $("qPhotoPreview"); prev.innerHTML = "";
     Array.prototype.forEach.call(this.files, function (f) {
@@ -425,7 +565,7 @@
       var d = document.createElement("div");
       if (f.size > VIDEO_MAX_BYTES) {
         over.push(f.name);
-        d.textContent = "🎬 " + f.name + " (" + fmtMB(f.size) + ") — too big to attach (25 MB max)";
+        d.textContent = "🎬 " + f.name + " (" + fmtMB(f.size) + "), too big to attach (25 MB max)";
         d.style.color = "#ff9d9d";
       } else {
         d.textContent = "🎬 " + f.name + " (" + fmtMB(f.size) + ")";
@@ -535,7 +675,7 @@
     var btn = $("quoteSubmit");
     btn.disabled = true; btn.textContent = "Sending...";
     var c = QUOTE_SVCS[svcKey], p = price();
-    var ref = "PQ-" + Date.now().toString(36).toUpperCase().slice(-6);
+    var ref = partialRef || "PQ-" + Date.now().toString(36).toUpperCase().slice(-6);
     var instant = lawnActive() ? {
       lotSqft: lawnMeas ? lawnMeas.lotSqft : null,
       lawnSqft: lawnMeas ? lawnMeas.lawnSqft : null,
@@ -562,6 +702,7 @@
     var otherNames = selectedKeys().filter(function (k) { return k !== svcKey; })
       .map(function (k) { return QUOTE_SVCS[k].name; });
     if (otherNames.length) detail += "; Also requested: " + otherNames.join(", ");
+    if (partialSent) detail += "; Completes the partial lead sent earlier from this visit (same ref " + ref + ").";
     var photos = $("qPhotos").files;
     var vids = $("qVideos").files;
     if ((photos && photos.length) || (vids && vids.length)) btn.textContent = "Uploading...";
@@ -583,7 +724,9 @@
         hearAbout: (f.hear ? f.hear.value : ""),
         notes: f.notes.value.trim(),
         videos: vres.urls, videoLink: videoLink,
-        message: "Instant estimate: $" + p + " " + c.unit + " (" + selectedNames().join(", ") + " - " + detail + ")." +
+        message: (c.custom
+          ? "Custom quote requested (" + selectedNames().join(", ") + " - " + detail + ")."
+          : "Instant estimate: $" + p + " " + c.unit + " (" + selectedNames().join(", ") + " - " + detail + ").") +
           (f.notes.value.trim() ? " Notes: " + f.notes.value.trim() : ""),
         source: "quote-page", page: location.pathname,
         uid: currentUser ? currentUser.uid : null
@@ -631,8 +774,9 @@
           $("qdoneMsg").textContent = "We'll call you shortly to confirm your exact quote. One heads-up: " + vres.skipped.join(", ") + " was over our 25 MB video limit, so it wasn't attached. Text us a link to it (Google Photos, iCloud, YouTube) anytime and we'll take a look.";
         }
         $("qdoneRef").textContent = ref;
-        $("qdonePrice").textContent = "$" + p + " " + c.unit;
+        $("qdonePrice").textContent = c.custom ? "Custom quote" : "$" + p + " " + c.unit;
         goStep(1); $("qstep1").hidden = true; $("qstepDone").hidden = false;
+        updateBallparkBar();
         document.querySelectorAll("#quoteSteps li").forEach(function (li) { li.classList.add("done"); li.classList.remove("active"); });
         window.scrollTo({ top: 0, behavior: "smooth" });
       };
