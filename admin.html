@@ -694,6 +694,7 @@
   <button class="pg-nav-item" type="button" data-atab="contracts">Contracts <span class="cnt-b" id="pg-nav-b-contracts" style="display:none">0</span></button>
   <button class="pg-nav-item" type="button" data-atab="calendar">Calendar</button>
   <button class="pg-nav-item" type="button" data-atab="team">Acquisition managers</button>
+  <button class="pg-nav-item" type="button" data-atab="scorecard">Team Scorecard</button>
   <button class="pg-nav-item" type="button" data-atab="activity" id="pg-nav-activity">Staff activity</button>
   <button class="pg-nav-item" type="button" data-atab="traffic" id="pg-nav-traffic" style="display:none">Traffic</button>
   <div class="pg-nav-sec">Open</div>
@@ -1596,6 +1597,64 @@
   </section>
   </div><!-- /atab-team -->
 
+  <div id="atab-scorecard" class="hidden">
+  <section class="asec" style="padding-bottom:60px">
+    <h2>Team Scorecard</h2>
+    <div class="acard">
+      <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;justify-content:space-between">
+        <p class="sub" id="tsc-summary" style="margin:0;flex:1;min-width:220px">Loading the scorecard...</p>
+        <label style="font-size:.8rem;color:var(--faint);margin:0">Period
+          <select id="tsc-period" style="font:inherit;font-size:.9rem;padding:7px 10px;border-radius:10px;border:1px solid var(--line);background:transparent;color:inherit">
+            <option value="day">Today</option>
+            <option value="week">This week</option>
+            <option value="month">This month</option>
+            <option value="quarter" selected>This quarter</option>
+            <option value="year">This year</option>
+            <option value="all">All time</option>
+          </select>
+        </label>
+      </div>
+    </div>
+    <div id="tsc-leaderboard"></div>
+    <div id="tsc-people"></div>
+    <div class="sr-card" style="margin-bottom:18px">
+      <h4>Claim a contract</h4>
+      <form id="tsc-claim-form" class="aform">
+        <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end">
+          <label style="flex:1;min-width:170px;margin:0" id="tsc-claim-person-wrap">Person
+            <select id="tsc-claim-person"></select>
+          </label>
+          <label style="flex:1;min-width:150px;margin:0">Type
+            <select id="tsc-claim-type">
+              <option value="quote">Customer quote</option>
+              <option value="lead">Hot lead</option>
+              <option value="work_order">Work order</option>
+            </select>
+          </label>
+          <label style="flex:2;min-width:220px;margin:0">Contract
+            <select id="tsc-claim-ref"></select>
+          </label>
+          <button class="btn btn-gold" type="submit">Claim it</button>
+        </div>
+        <p class="aerr hidden" id="tsc-claim-err"></p>
+        <p class="aok hidden" id="tsc-claim-ok" style="margin-top:8px"></p>
+      </form>
+    </div>
+    <div class="sr-card" style="margin-bottom:18px">
+      <h4>Claims</h4>
+      <div id="tsc-claims"><p style="color:var(--faint)">Loading claims...</p></div>
+    </div>
+    <div class="sr-card" id="tsc-admin-card" style="margin-bottom:18px">
+      <h4>Team members</h4>
+      <div id="tsc-admin"><p style="color:var(--faint)">Loading...</p></div>
+    </div>
+    <div class="sr-card" style="margin-bottom:18px">
+      <h4>Quarter snapshots</h4>
+      <div id="tsc-snapshots"><p style="color:var(--faint)">Loading snapshots...</p></div>
+    </div>
+  </section>
+  </div><!-- /atab-scorecard -->
+
   <div id="atab-activity" class="hidden">
   <section class="asec">
     <h2>Staff activity</h2>
@@ -1662,10 +1721,10 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="config.js"></script>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="admin-v147.js"></script>
+<script src="admin-v148.js"></script>
 <script>
 (function () {
-  var tabs = ["home", "work", "recurring", "hotleads", "quotes", "contracts", "referrals", "vendors", "vprogress", "followups", "customers", "conversations", "calendar", "team", "activity", "traffic"];
+  var tabs = ["home", "work", "recurring", "hotleads", "quotes", "contracts", "referrals", "vendors", "vprogress", "followups", "customers", "conversations", "calendar", "team", "scorecard", "activity", "traffic"];
   function showTab(name) {
     tabs.forEach(function (t) {
       var el = document.getElementById("atab-" + t);
@@ -1704,5 +1763,48 @@ document.querySelectorAll('input[type="password"]').forEach(function (inp) {
   wrap.appendChild(b);
 });
 </script>
+
+<style>
+/* Team Scorecard (v148): visual first. Big numbers, one gauge, one
+   donut, clean bars. Colors match the dashboard: gold for revenue,
+   green for won / kept margin, red for lost / below target. */
+.tsc-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(120px,1fr)); gap:14px; margin:14px 0 4px; }
+.tsc-stat { min-width:0; }
+.tsc-stat .k { font-size:.7rem; color:var(--faint); text-transform:uppercase; letter-spacing:.05em; }
+.tsc-stat .v { font-family:Sora,sans-serif; font-weight:800; font-size:1.55rem; line-height:1.15; color:var(--text); }
+.tsc-stat .yoy { font-size:.74rem; color:var(--faint); margin-top:2px; }
+.tsc-up { color:#1e8a4f; font-weight:700; }
+.tsc-down { color:#c0392b; font-weight:700; }
+.tsc-charts { display:flex; gap:18px; flex-wrap:wrap; align-items:flex-start; margin-top:10px; }
+.tsc-chart { flex:1; min-width:230px; }
+.tsc-chart .cap { font-size:.72rem; color:var(--faint); text-transform:uppercase; letter-spacing:.05em; margin-bottom:6px; }
+.tsc-seg { cursor:pointer; }
+.tsc-seg:hover { opacity:.82; }
+.tsc-seg.sel { stroke:#fff; stroke-width:2; }
+.tsc-bar { cursor:pointer; }
+.tsc-bar:hover { filter:brightness(1.12); }
+.tsc-bar.sel { outline:2px solid var(--gold); outline-offset:1px; }
+.tsc-chip { display:inline-block; font-size:.74rem; font-weight:700; border-radius:999px; padding:3px 10px; }
+.tsc-chip-green { background:rgba(30,138,79,.16); color:#2fae62; }
+.tsc-chip-red { background:rgba(192,57,43,.16); color:#ff8d7e; }
+.tsc-chip-gold { background:rgba(212,168,67,.18); color:#f5d67b; }
+.tsc-chip-grey { background:rgba(140,140,140,.18); color:var(--faint); }
+.pg-light .tsc-chip-green { color:#177245; }
+.pg-light .tsc-chip-red { color:#b50909; }
+.pg-light .tsc-chip-gold { color:#7a5c14; }
+.tsc-split { display:flex; height:20px; border-radius:999px; overflow:hidden; border:1px solid var(--line); margin-top:6px; }
+.tsc-split > div { height:100%; cursor:pointer; }
+.tsc-split > div:hover { filter:brightness(1.12); }
+.tsc-legend { display:flex; gap:16px; flex-wrap:wrap; font-size:.8rem; color:var(--faint); margin-top:6px; }
+.tsc-legend b { color:var(--text); }
+.tsc-filters { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px; align-items:center; }
+.tsc-fbtn { font-size:.8rem; padding:6px 14px; border-radius:999px; cursor:pointer; border:1px solid var(--line); background:transparent; color:var(--text); font-family:inherit; }
+.tsc-fbtn.active { background:rgba(201,162,75,.2); border-color:var(--gold); color:var(--gold-bright); font-weight:700; }
+.tsc-tip { position:fixed; z-index:9999; pointer-events:none; background:#101014; color:#fff; border:1px solid rgba(212,168,67,.55); border-radius:10px; padding:8px 12px; font-size:.82rem; line-height:1.45; box-shadow:0 10px 28px rgba(0,0,0,.5); max-width:260px; display:none; }
+.tsc-tip b { color:#f5d67b; }
+.tsc-lb-row { display:flex; align-items:center; gap:12px; padding:10px 4px; border-bottom:1px solid rgba(255,255,255,.06); font-size:.92rem; }
+.pg-light .tsc-lb-row { border-bottom-color:#e6e8ea; }
+.tsc-lb-row .rk { font-family:Sora,sans-serif; font-weight:800; font-size:1.05rem; width:2rem; text-align:center; color:var(--gold-bright); }
+</style>
 </body>
 </html>
