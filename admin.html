@@ -684,6 +684,7 @@
   <div class="pg-nav-sec">Navigate</div>
   <button class="pg-nav-item active" type="button" data-atab="home">Home</button>
   <button class="pg-nav-item" type="button" data-atab="scorecard">Team Scorecard</button>
+  <button class="pg-nav-item" type="button" data-atab="sitevisits">Site Visits</button>
   <button class="pg-nav-item" type="button" data-atab="hotleads">Hot Leads <span class="cnt-b" id="pg-nav-b-hotleads" style="display:none">0</span></button>
   <button class="pg-nav-item" type="button" data-atab="work">Work orders <span class="cnt-b" id="pg-nav-b-work-review" style="display:none;background:#c0392b;color:#fff">0</span></button>
   <button class="pg-nav-item" type="button" data-atab="recurring">Recurring Plans <span class="cnt-b" id="pg-nav-b-recurring" style="display:none">0</span></button>
@@ -1655,6 +1656,42 @@
     </div>
   </section>
   </div><!-- /atab-scorecard -->
+  <div id="atab-sitevisits" class="hidden">
+  <section class="asec" style="padding-bottom:60px">
+    <h2>Site Visits</h2>
+    <p class="sub">The field photo tool: open a visit, take photos at the property, tag them Before or After, add a note to each one, and check off the list. Everything saves live, so the office sees it as it happens.</p>
+    <div class="sr-card" style="margin-bottom:18px">
+      <h4>Open a site visit</h4>
+      <form id="sv-form" class="aform">
+        <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end">
+          <label style="flex:2;min-width:200px;margin:0">Customer name
+            <input type="text" id="sv-f-name" placeholder="Customer or lead name">
+          </label>
+          <label style="flex:2;min-width:220px;margin:0">Property address
+            <input type="text" id="sv-f-address" placeholder="Street, City, FL ZIP">
+          </label>
+          <label style="flex:1;min-width:190px;margin:0">Visit date and time
+            <input type="datetime-local" id="sv-f-when">
+          </label>
+          <label style="flex:1;min-width:170px;margin:0">Hot lead (optional)
+            <select id="sv-f-lead"><option value="">No lead linked</option></select>
+          </label>
+        </div>
+        <label style="display:block;margin-top:10px">Checklist items, one per line
+          <textarea id="sv-f-items" rows="4" placeholder="Take Before photos of every area&#10;Check the palms&#10;Confirm the gate code"></textarea>
+        </label>
+        <p class="aerr hidden" id="sv-f-err"></p>
+        <button class="btn btn-gold" type="submit" id="sv-f-save" style="margin-top:10px">Open this visit</button>
+      </form>
+    </div>
+    <div id="sv-detail"></div>
+    <div class="sr-card">
+      <h4>Visits</h4>
+      <div id="sv-list"><p style="color:var(--faint)">Loading site visits...</p></div>
+    </div>
+  </section>
+  </div><!-- /atab-sitevisits -->
+
 
   <div id="atab-activity" class="hidden">
   <section class="asec">
@@ -1720,12 +1757,13 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
 <script src="config.js?v=21"></script>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="admin-v151.js"></script>
+<script src="admin-v152.js"></script>
 <script>
 (function () {
-  var tabs = ["home", "work", "recurring", "hotleads", "quotes", "contracts", "referrals", "vendors", "vprogress", "followups", "customers", "conversations", "calendar", "team", "scorecard", "activity", "traffic"];
+  var tabs = ["home", "work", "recurring", "hotleads", "quotes", "contracts", "referrals", "vendors", "vprogress", "followups", "customers", "conversations", "calendar", "team", "scorecard", "sitevisits", "activity", "traffic"];
   function showTab(name) {
     tabs.forEach(function (t) {
       var el = document.getElementById("atab-" + t);
