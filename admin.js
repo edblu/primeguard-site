@@ -1,3 +1,10 @@
+// Admin build v155 (Dec 22 2026): tax is OFF by default on quotes.
+// Florida lawn and landscaping labor is not taxed to the customer, so
+// the new-quote form now opens with no county picked and Tax % at 0,
+// and the create-quote and edit-quote saves no longer refuse a 0 rate.
+// Tax stays a manual opt-in per quote: pick a county or type a rate.
+// Totals already handle 0 (taxAmount 0, total = discounted subtotal)
+// and both breakdown renderers already hide the tax line at rate 0.
 // Admin build v154 (Edwin, Dec 21 2026): Site Visits grow up. Customer
 // photos and videos pull in live from the linked lead in their own
 // blue Sent by customer section, site photos are Taken on site, a
@@ -8080,9 +8087,9 @@
       '<button type="button" class="mini" id="cq-add-addon">Add add-on</button>' +
       '<div class="row2" style="margin-top:14px"><label>Commitment discount<select id="cq-commit">' + cqCommitmentOptions(0) + '</select></label>' +
       '<label>Discount % (optional)<input type="number" id="cq-disc" min="0" max="100" step="0.5" inputmode="decimal" placeholder="0"></label></div>' +
-      '<div class="row2"><label>Tax county<select id="cq-county">' + cqCountyOptions("Miami-Dade") + '</select></label>' +
-      '<label>Tax %<input type="number" id="cq-tax" min="0" max="100" step="0.25" inputmode="decimal" value="7"></label></div>' +
-      '<p class="sr-faint" style="margin:4px 0 0">Pick a commitment term and the discount fills in: 12 months is 5% off, 6 months is 3% off the total. Pick the county and the tax rate fills in (2026 Florida rates). You can still type any rate by hand. The quote shows the original price, the discount, the tax, and the out-the-door total.</p>' +
+      '<div class="row2"><label>Tax county<select id="cq-county">' + cqCountyOptions("Custom") + '</select></label>' +
+      '<label>Tax %<input type="number" id="cq-tax" min="0" max="100" step="0.25" inputmode="decimal" value="0"></label></div>' +
+      '<p class="sr-faint" style="margin:4px 0 0">Pick a commitment term and the discount fills in: 12 months is 5% off, 6 months is 3% off the total. Tax is off by default: most PrimeGuard services are not taxed to the customer in Florida. If this one job does need tax, pick the county and the rate fills in (2026 Florida rates), or type any rate by hand.</p>' +
       '<div id="cq-math" style="margin:16px 0;padding:14px 16px;border:1px solid rgba(255,255,255,.1);border-radius:12px;font-size:.95rem"></div>' +
       // v128: Recommendations section, visually separate from the quote,
       // sitting under the total. Saved as `recommendations` on the quote
@@ -8386,7 +8393,7 @@
     var totals = cqComputeTotals(subtotal, discPct, taxRate);
     var total = totals.total;
     if (!items.length || subtotal <= 0) { fail("Add at least one line item with an amount."); return; }
-    if (!(taxRate > 0)) { fail("Tax is 0. Quotes must include tax: pick the tax county so the rate fills in (Miami-Dade and Broward 7%, Palm Beach 6.5%, Collier 6%), or type the rate by hand."); return; }
+    // v155: 0% tax is a valid save (see header). No tax check here.
     var contact = $("cq-contact").value.trim();
     var days = parseInt($("cq-expiry").value, 10) || 14;
     var todayKey = localDateKey(new Date());
@@ -8569,7 +8576,7 @@
       '<label>Discount % (optional)<input type="number" id="ce-disc" min="0" max="100" step="0.5" inputmode="decimal" placeholder="0" value="' + (q.discountPct ? esc(q.discountPct) : "") + '"></label></div>' +
       '<div class="row2"><label>Tax county<select id="ce-county">' + cqCountyOptions(q.taxCounty || "Custom") + '</select></label>' +
       '<label>Tax %<input type="number" id="ce-tax" min="0" max="100" step="0.25" inputmode="decimal" value="' + (q.taxRate != null ? esc(q.taxRate) : "0") + '"></label></div>' +
-      '<p class="sr-faint" style="margin:4px 0 0">Pick a commitment term and the discount fills in: 12 months is 5% off, 6 months is 3% off the total. Pick the county and the tax rate fills in (2026 Florida rates). You can still type any rate by hand. The quote shows the original price, the discount, the tax, and the out-the-door total.</p>' +
+      '<p class="sr-faint" style="margin:4px 0 0">Pick a commitment term and the discount fills in: 12 months is 5% off, 6 months is 3% off the total. Tax shows what is saved on this quote. Set it to 0 to remove tax: most PrimeGuard services are not taxed to the customer in Florida. To add tax, pick the county and the rate fills in (2026 Florida rates), or type any rate by hand.</p>' +
       '<div id="ce-math" style="margin:16px 0;padding:14px 16px;border:1px solid rgba(255,255,255,.1);border-radius:12px;font-size:.95rem"></div>' +
       '<div style="margin:18px 0;padding:16px;border:1px solid rgba(201,162,39,.45);border-radius:12px;background:rgba(201,162,39,.06)">' +
       '<label style="margin:0 0 4px;font-size:1rem">Recommendations <span style="font-weight:400;color:var(--m-faint,#999)">(separate from the quote; the customer sees these below the total on the sign page)</span></label>' +
@@ -8678,7 +8685,7 @@
     var totals = cqComputeTotals(subtotal, discPct, taxRate);
     var total = totals.total;
     if (!items.length || subtotal <= 0) { fail("Add at least one line item with an amount."); return; }
-    if (!(taxRate > 0)) { fail("Tax is 0. Quotes must include tax: pick the tax county so the rate fills in (Miami-Dade and Broward 7%, Palm Beach 6.5%, Collier 6%), or type the rate by hand."); return; }
+    // v155: 0% tax is a valid save (see header). No tax check here.
     var contact = $("ce-contact").value.trim();
     var patch = {
       customerName: name,
