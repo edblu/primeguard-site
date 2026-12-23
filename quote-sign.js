@@ -3,7 +3,9 @@
 // from their email, reviews the quote, picks full payment or a 20% deposit,
 // and signs by typing their full legal name. No account is needed; Firestore
 // rules allow a single-doc public get and a tightly constrained sign update
-// (status "sent" -> "signed", signing fields only).
+// (status "sent" -> "signed", signing fields only). Each real view also
+// appends one create-only doc to quote_opens (open tracking for the admin
+// dashboard; dashboard previews arrive with &preview=1 and are skipped).
 // Payment: after signing, the page prompts the customer to pay by Zelle to
 // the PrimeGuard office email, primeguardllc.office@pgpbiz.com (Edwin's
 // order Nov 30, 2026: the Stripe checkout link kept failing for customers,
@@ -278,11 +280,12 @@
   } catch (e) {}
   applyQsI18n();
 
-  var id = "", paidParam = "";
+  var id = "", paidParam = "", previewParam = "";
   try {
     var qsParams = new URLSearchParams(window.location.search);
     id = qsParams.get("id") || "";
     paidParam = qsParams.get("paid") || "";
+    previewParam = qsParams.get("preview") || "";
   } catch (e) {}
 
   // Same Apps Script exec the rest of the site posts to (config.js).
@@ -315,16 +318,40 @@
   var ref = db.collection("customer_quotes").doc(id);
   var quote = null;
 
+  // Quote open tracking (admin v156 build, Dec 22, 2026): one
+  // create-only event doc per real customer view lands in the
+  // quote_opens collection; the admin dashboard aggregates count /
+  // first / last opened from those docs so staff can tell a customer
+  // actually looked before following up. Admin-only: nothing about
+  // opens ever renders on this page. Fire-and-forget: if the
+  // quote_opens rules are not published yet the write is denied and
+  // swallowed, and the page is never affected. Dashboard previews
+  // carry &preview=1 (the Preview links in the admin) and are NOT
+  // recorded.
+  var openRecorded = false;
+  function recordQuoteOpen() {
+    if (openRecorded || previewParam) return;
+    openRecorded = true;
+    try {
+      db.collection("quote_opens").add({
+        quoteId: id,
+        at: firebase.firestore.FieldValue.serverTimestamp()
+      }).catch(function () {});
+    } catch (e) {}
+  }
+
   ref.get().then(function (snap) {
     hide($("qs-loading"));
     if (!snap.exists) { notFound(); return; }
     quote = snap.data() || {};
     if (quote.status === "signed") {
+      recordQuoteOpen();
       qsRepaint = function () { renderSigned(quote, paidParam); };
       renderSigned(quote, paidParam);
       return;
     }
     if (quote.status !== "sent") { notFound(); return; }
+    recordQuoteOpen();
     if (quote.expiresAt && String(quote.expiresAt) < todayKey()) {
       showQsMessage("expired");
       return;
