@@ -1,3 +1,13 @@
+// Admin build v156 (Dec 22 2026): quote open tracking. When a
+// customer opens their quote-sign link, quote-sign.js appends one
+// create-only doc to the quote_opens collection; the quote detail
+// (Awaiting signature list and Contracts, via cqDetailHtml) now
+// shows how many times the customer opened it, first and last.
+// Admin-only: the customer never sees any of it. Dashboard Preview
+// links carry &preview=1 so staff look-throughs do not count as
+// customer opens. Needs the quote_opens rules block published (see
+// deploy-v156/firestore-rules-quote-opens-snippet.txt); until then
+// the listener errors quietly and no opens line appears.
 // Admin build v155 (Dec 22 2026): tax is OFF by default on quotes.
 // Florida lawn and landscaping labor is not taxed to the customer, so
 // the new-quote form now opens with no county picked and Tax % at 0,
@@ -8468,6 +8478,7 @@
       '<label style="display:block;margin-top:14px;font-size:.85rem;color:var(--muted)">Sign link<input type="text" id="cq-link" readonly value="' + esc(link) + '" style="margin-top:6px;width:100%;padding:12px 14px;border-radius:10px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.04);color:var(--text);font-size:.92rem;font-family:inherit"></label>' +
       '<div class="sr-actions" style="margin-top:14px">' +
       '<button class="btn btn-gold btn-sm" type="button" id="cq-copy">Copy link</button>' +
+      '<a class="btn btn-ghost btn-sm" style="text-decoration:none" target="_blank" rel="noopener" href="' + esc(link) + '&preview=1">Preview</a>' +
       '<a class="btn btn-ghost btn-sm" href="' + esc(mailto) + '">Email to customer</a>' +
       '<button class="btn btn-ghost btn-sm" type="button" id="cq-done">Done</button></div>' +
       '<p class="sr-faint" style="margin-top:12px">Two follow-up tasks are on the Tasks page (day 3 and day 7). They close themselves if the customer signs.</p>';
@@ -8482,6 +8493,49 @@
       } else { inp.select(); try { document.execCommand("copy"); } catch (e) {} done(); }
     });
     $("cq-done").addEventListener("click", closeCustomerQuoteBuilder);
+  }
+
+  /* ----- Quote open tracking (v156) ----- */
+  // quote-sign.js appends one create-only doc per customer view to
+  // quote_opens ({ quoteId, at }); here they are aggregated per quote
+  // into count / first / last and shown in cqDetailHtml, which the
+  // Awaiting signature list and Contracts share. Everything here is
+  // best-effort like the rest of this section: if the quote_opens
+  // rules are not published yet the listener errors, the map stays
+  // empty, and no opens line renders. A pending server timestamp
+  // reads as 0 ms and is skipped until the server value lands and
+  // the snapshot refires.
+  var cqOpenStats = {};
+  function cqOpenStatsLine(q, qid) {
+    var st = qid ? cqOpenStats[qid] : null;
+    if (st && st.count > 0) {
+      var f = new Date(st.firstMs).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+      var l = new Date(st.lastMs).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+      return '<div class="q94-meta">Opened by customer ' + st.count + (st.count === 1 ? " time" : " times") +
+        " · First " + esc(f) + " · Last " + esc(l) + "</div>";
+    }
+    if (q && q.status === "sent") return '<div class="q94-meta">Not opened yet</div>';
+    return "";
+  }
+  function loadQuoteOpens() {
+    liveOn("cqopens", db.collection("quote_opens").orderBy("at", "asc").limit(2000), function (qs) {
+      var next = {};
+      qs.forEach(function (d) {
+        var o = d.data() || {};
+        var ms = tsMs(o.at);
+        if (!o.quoteId || !ms) return;
+        var cur = next[o.quoteId] || (next[o.quoteId] = { count: 0, firstMs: ms, lastMs: ms });
+        cur.count++;
+        if (ms < cur.firstMs) cur.firstMs = ms;
+        if (ms > cur.lastMs) cur.lastMs = ms;
+      });
+      var changed = JSON.stringify(next) !== JSON.stringify(cqOpenStats);
+      cqOpenStats = next;
+      if (changed) {
+        renderAwaitingQuoteList();
+        if (typeof renderContracts === "function") renderContracts();
+      }
+    }, function () {});
   }
 
   /* ----- Signed customer quotes: list + signature side effects ----- */
@@ -8501,7 +8555,7 @@
   // apart from that text. Quotes with no items fall back to the
   // total alone; nothing is invented. Shared by the Awaiting
   // signature list and the Contracts tab.
-  function cqDetailHtml(q) {
+  function cqDetailHtml(q, qid) {
     if (!q) return "";
     var out = "";
     var items = Array.isArray(q.items) ? q.items.filter(function (it) { return it && (it.label || Number(it.amount)); }) : [];
@@ -8542,6 +8596,8 @@
     if (notes) {
       out += '<div class="q94-label">Quote terms (as sent to the customer)</div><div class="q94-full">' + esc(notes).replace(/\n/g, "<br>") + "</div>";
     }
+    var opensLine = cqOpenStatsLine(q, qid);
+    if (opensLine) out += opensLine;
     if (!out) out = '<div class="q94-full">Total <strong>' + esc(cqMoney(total)) + "</strong></div>";
     return out;
   }
@@ -8790,9 +8846,10 @@
         (open ? '<div class="q94-detail">' +
           '<div class="q94-detail-top">' + detailPill + '</div>' +
           (q.service ? '<div class="q94-label">Service</div><div class="q94-full">' + esc(q.service).replace(/\n/g, "<br>") + '</div>' : "") +
-          cqDetailHtml(q) +
+          cqDetailHtml(q, it.id) +
           (metaBits.length ? '<div class="q94-meta">' + metaBits.join(" · ") + '</div>' : "") +
           '<div class="q94-actions"><button type="button" class="mini" data-cqcopylink="' + esc(link) + '">Copy sign link</button>' +
+          '<a class="mini" style="text-decoration:none" target="_blank" rel="noopener" href="' + esc(link) + '&preview=1">Preview</a>' +
           (vdCanEdit() ? '<button type="button" class="mini" data-cqedit="' + it.id + '">Edit prices</button>' : "") +
           (vdCanEdit() ? '<button type="button" class="mini" style="border-color:#2e7d32;color:#9e9" data-cqsign="' + it.id + '">Mark signed</button>' : "") +
           (vdCanEdit() ? '<button type="button" class="mini" style="border-color:#a33;color:#e88" data-cqdel="' + it.id + '">Delete</button>' : "") +
@@ -8876,6 +8933,7 @@
     }).catch(function (e) { alert("Could not delete quote: " + (e.message || e)); });
   }
   function loadCustomerQuotes() {
+    loadQuoteOpens();
     var box = $("ad-cq-signed-list");
     liveOn("cq", db.collection("customer_quotes").orderBy("createdAt", "desc").limit(50), function (qs) {
         var signed = [], awaiting = [];
@@ -9593,7 +9651,7 @@
               cdet.className = "q94-detail";
               cdet.id = "cq-contract-detail-" + it.id;
               cdet.style.display = "none";
-              cdet.innerHTML = cqDetailHtml(q);
+              cdet.innerHTML = cqDetailHtml(q, it.id);
               cwrap.appendChild(cdet);
               box.appendChild(cwrap);
             });
