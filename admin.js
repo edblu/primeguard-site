@@ -2531,7 +2531,68 @@
   /* ----- Photo manager (v87, Edwin 2026-10-19): per-photo delete + add on
      the lead file, mirrored to the converted work order so the whole
      property record stays together in one place. ----- */
-  function pgCompressPhotoFile(file) {
+  // v157 part 5 (Natasha approved the sample look on Dec 23,
+  // 2026): the site-visit photo timestamp stamp. pgPhotoTakenAt
+  // picks the capture time: the file's lastModified when it is
+  // plausible (set, and not more than a day in the future), else
+  // the moment of selection. pgFormatStampTime renders it as
+  // "Dec 23, 2026 · 3:16 PM". pgStampPhotoTime draws it bottom
+  // left exactly like the approved sample: white bold sans at
+  // 3.2% of the image width, padding 2% of the width, on a subtle
+  // semi-transparent black rounded backing with a soft shadow.
+  function pgPhotoTakenAt(file) {
+    var now = Date.now();
+    var lm = file && file.lastModified ? Number(file.lastModified) : 0;
+    if (isFinite(lm) && lm > 0 && lm <= now + 24 * 60 * 60 * 1000) return new Date(lm);
+    return new Date(now);
+  }
+  function pgFormatStampTime(d) {
+    return d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) +
+      " · " + d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+  }
+  function pgStampPhotoTime(ctx, w, h, when) {
+    if (!ctx || !w || !h) return;
+    var text = pgFormatStampTime(when || new Date());
+    var fontPx = Math.max(12, Math.round(w * 0.032));
+    var pad = Math.round(w * 0.02);
+    ctx.save();
+    try {
+      ctx.font = "700 " + fontPx + "px system-ui, -apple-system, \"Segoe UI\", Roboto, Helvetica, Arial, sans-serif";
+      var tw = ctx.measureText ? ctx.measureText(text).width : text.length * fontPx * 0.6;
+      var bw = Math.ceil(tw + pad * 1.2);
+      var bh = Math.ceil(fontPx * 1.7);
+      var x = pad, y = h - pad - bh;
+      var rad = Math.min(bh / 2, Math.max(4, Math.round(fontPx * 0.45)));
+      ctx.shadowColor = "rgba(0, 0, 0, 0.45)";
+      ctx.shadowBlur = Math.round(fontPx * 0.35);
+      ctx.shadowOffsetX = 0;
+      ctx.shadowOffsetY = Math.round(fontPx * 0.06);
+      ctx.fillStyle = "rgba(0, 0, 0, 0.55)";
+      ctx.beginPath();
+      if (typeof ctx.roundRect === "function") ctx.roundRect(x, y, bw, bh, rad);
+      else {
+        ctx.moveTo(x + rad, y);
+        ctx.lineTo(x + bw - rad, y); ctx.quadraticCurveTo(x + bw, y, x + bw, y + rad);
+        ctx.lineTo(x + bw, y + bh - rad); ctx.quadraticCurveTo(x + bw, y + bh, x + bw - rad, y + bh);
+        ctx.lineTo(x + rad, y + bh); ctx.quadraticCurveTo(x, y + bh, x, y + bh - rad);
+        ctx.lineTo(x, y + rad); ctx.quadraticCurveTo(x, y, x + rad, y);
+        ctx.closePath();
+      }
+      ctx.fill();
+      ctx.shadowColor = "rgba(0, 0, 0, 0)";
+      ctx.shadowBlur = 0;
+      ctx.shadowOffsetY = 0;
+      ctx.fillStyle = "#ffffff";
+      ctx.textBaseline = "middle";
+      ctx.fillText(text, x + pad * 0.6, y + bh / 2 + 1);
+    } finally { ctx.restore(); }
+  }
+  function pgCompressPhotoFile(file, opts) {
+    // v157 part 5: opts.stamp is opt-in ONLY from the site-visit
+    // photo intake. Every other caller (hot lead photos, work
+    // order photos) passes nothing and keeps the exact pre-v157
+    // behavior, byte for byte.
+    var stamp = !!(opts && opts.stamp);
     return new Promise(function (resolve, reject) {
       var img = new Image();
       img.onload = function () {
@@ -2539,7 +2600,9 @@
           var max = 1600, r = Math.min(1, max / Math.max(img.width, img.height));
           var c = document.createElement("canvas");
           c.width = Math.round(img.width * r); c.height = Math.round(img.height * r);
-          c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+          var ctx = c.getContext("2d");
+          ctx.drawImage(img, 0, 0, c.width, c.height);
+          if (stamp) pgStampPhotoTime(ctx, c.width, c.height, pgPhotoTakenAt(file));
           var url = c.toDataURL("image/jpeg", 0.82);
           resolve({ filename: file.name, mimeType: "image/jpeg", data: url.split(",")[1] });
         } catch (e) { reject(e); }
@@ -12563,11 +12626,24 @@
      so uploads sit behind svUploadOneVisitPhoto: when Storage is
      turned on in the Firebase console, that one function switches
      to firebase.storage() under visits/{visitId}/ and nothing else
-     in this module changes. A ready storage.rules ships with v152. */
+     in this module changes. A ready storage.rules ships with v152.
+     v157 (Dec 23, 2026, Natasha): video capture and upload beside
+     the photos (same queue, tags and notes; doc-upload pattern,
+     folder "site-visit-videos", 25 MB cap, saved as kind:"video"
+     entries in the same photos array), plus the paired Visit PDF:
+     a print-ready packet where every photo prints WITH its own
+     note under it, under the same vendor scrub rules as the text
+     packet. Part 4: visit checklists generated from the linked
+     lead's own requested scope (service + notes), in the new-visit
+     form and on existing visits, never a generic template. Part 5:
+     site-visit photos are stamped with the capture date and time
+     at compression (pgCompressPhotoFile opt-in, this intake only);
+     Natasha approved the sample look on Dec 23, 2026. */
   var svVisits = [];
   var svOpenId = null;
-  var svPending = []; // compressed photos waiting to save: {payload, dataUrl, tag, note}
+  var svPending = []; // media waiting to save: photos {payload, dataUrl, tag, note}; videos {kind:"video", file, objectUrl, tag, note} (v157)
   var svWired = false;
+  var SV_VIDEO_MAX_BYTES = 25 * 1024 * 1024; // v157: same 25 MB cap as the customer account page videos
 
   function svUploadOneVisitPhoto(payload) {
     var endpoint = (window.SITE_CONFIG && window.SITE_CONFIG.photoEndpoint) || "";
@@ -12576,6 +12652,31 @@
       body: JSON.stringify({ type: "photo-upload", folder: "site-visit-photos", photos: [payload] }) })
       .then(function (r) { return r.json(); })
       .then(function (out) { return (out.urls && out.urls[0]) || null; });
+  }
+  // v157: one visit video via the generic doc-upload pattern the
+  // customer account page already uses for videos (FileReader ->
+  // POST {type:"doc-upload"}); the saved URL comes back as
+  // out.urls[0]. Resolves null on any failure so the save chain can
+  // report it and keep going, exactly like a failed photo.
+  function svReadFileAsDataUrl(file) {
+    return new Promise(function (resolve) {
+      var r = new FileReader();
+      r.onload = function () { resolve(r.result); };
+      r.onerror = function () { resolve(null); };
+      r.readAsDataURL(file);
+    });
+  }
+  function svUploadOneVisitVideo(file) {
+    var endpoint = (window.SITE_CONFIG && window.SITE_CONFIG.photoEndpoint) || "";
+    if (!endpoint) return Promise.resolve(null);
+    return svReadFileAsDataUrl(file).then(function (dataUrl) {
+      if (!dataUrl) return null;
+      return fetch(endpoint, { method: "POST", mode: "cors", headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({ type: "doc-upload", folder: "site-visit-videos", name: file.name, mime: file.type, data: dataUrl }) })
+        .then(function (r) { return r.json(); })
+        .then(function (out) { return (out && out.ok && out.urls && out.urls.length) ? out.urls[0] : null; })
+        .catch(function () { return null; });
+    });
   }
   function svVisitData(id) {
     for (var i = 0; i < svVisits.length; i++) if (svVisits[i].id === id) return svVisits[i].d;
@@ -12637,6 +12738,8 @@
   }
   /* ---- v154: customer media, send to vendor, convert to work order ---- */
   var svVendorPanel = { open: false, vendorId: "", fullAddress: false, packet: null, packetKey: "" };
+  var svFormAutoText = null; // v157 part 4: exact text last auto-filled into #sv-f-items from a lead's scope (null = none yet)
+  var svChecklistMsg = ""; // v157 part 4: last Generate-from-scope result, shown in the visit checklist card
   var svConvertResult = null; // {visitId, woId, ticket}
   var svConverting = false;
   var svVendorFetchTried = false;
@@ -12654,6 +12757,60 @@
       if (String((hlLeads[i].d && hlLeads[i].d.name) || "").trim().toLowerCase() === want) return hlLeads[i];
     }
     return null;
+  }
+  function svLeadById(id) {
+    if (typeof hlLeads === "undefined" || !id) return null;
+    for (var i = 0; i < hlLeads.length; i++) if (hlLeads[i].id === id) return hlLeads[i];
+    return null;
+  }
+  // v157 part 4 (Natasha): build a visit checklist from the
+  // customer's OWN requested scope on the linked lead (its service
+  // text plus its notes), never a generic template. The scope text
+  // is split into discrete asks: on line breaks, semicolons and
+  // commas, and on " and " only where what follows starts a task
+  // verb, so "remove trash and debris and haul it away" splits
+  // before "haul", not before "debris". Segments that are just a
+  // price, a phone number or an email are dropped, duplicates are
+  // removed, and each surviving ask becomes one field item in the
+  // customer's own words. No usable scope text -> empty list.
+  var SV_SCOPE_VERBS = ["trim", "remove", "cut", "mow", "clean", "cleanup", "haul", "plant", "prune", "rake", "blow", "edge", "weed", "mulch", "fertilize", "spray", "wash", "pressure", "install", "repair", "fix", "clear", "pick", "take", "move", "level", "grade", "seed", "sod", "aerate", "dethatch", "grind", "dig", "lay", "spread", "water", "sweep", "dispose", "load", "pull", "replace", "apply", "treat"];
+  function svScopeSegments(text) {
+    var andSplit = new RegExp("\\s+and\\s+(?=(?:" + SV_SCOPE_VERBS.join("|") + ")\\b)", "i");
+    var out = [];
+    String(text || "").split(/[\n;]+/).forEach(function (clause) {
+      clause.split(",").forEach(function (piece) {
+        piece.split(andSplit).forEach(function (part) { out.push(part); });
+      });
+    });
+    return out;
+  }
+  function svScopeJunk(seg) {
+    var s = String(seg || "").trim();
+    if (!s) return true;
+    if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s)) return true; // just an email
+    if (/^\+?[\d\s()./-]+$/.test(s) && s.replace(/\D/g, "").length >= 7) return true; // just a phone number
+    if (/^\$?\s?[\d,]+(?:\.\d{1,2})?\s*(?:dollars?|usd|per\s+(?:visit|month|cut)|a\s+(?:visit|month|cut)|\/\s?(?:visit|month|cut))?$/i.test(s)) return true; // just a price
+    return false;
+  }
+  function svScopeChecklist(leadRec) {
+    if (!leadRec || !leadRec.d) return [];
+    var raw = [leadRec.d.service || "", leadRec.d.notes || ""].join("\n");
+    if (!String(raw).trim()) return [];
+    var seen = {}, items = [];
+    svScopeSegments(raw).forEach(function (seg) {
+      if (items.length >= 12) return;
+      var s = String(seg || "").replace(/\s+/g, " ").trim().replace(/^and\s+/i, "").replace(/\.+$/, "").trim();
+      if (s.length < 3 || !/[A-Za-z]/.test(s)) return;
+      if (svScopeJunk(s)) return;
+      var key = s.toLowerCase();
+      if (seen[key]) return;
+      seen[key] = true;
+      items.push("Check and photograph: " + s);
+    });
+    return items;
+  }
+  function svScopeKey(label) {
+    return String(label || "").replace(/\s+/g, " ").trim().toLowerCase().replace(/\.+$/, "");
   }
   function svMediaKind(url, hint) {
     var clean = String(url || "").split(/[?#]/)[0].toLowerCase();
@@ -12817,6 +12974,126 @@
     }
     return svVendorPanel.packet;
   }
+  // v157 (Natasha): the paired visit PDF. The text packet lists
+  // photo links in one place and their notes in another, so crews
+  // cannot tell which note belongs to which picture. This builds a
+  // standalone print-ready HTML document where every photo appears
+  // WITH its own note directly under it. Privacy rules are the
+  // packet's rules, unchanged: every text field goes through
+  // svScrubForVendor with the same (d, leadRec) inputs svPacketText
+  // uses, area only unless the vendor panel full-address toggle is
+  // on, and no customer name, phone, email, or prices anywhere.
+  function svPdfTagLabel(p) {
+    if (p.tag === "before") return "Before";
+    if (p.tag === "after") return "After";
+    return p.kind === "video" ? "Video" : "Photo";
+  }
+  function svVisitPdfHtml(d, leadRec, media) {
+    var photos = Array.isArray(d.photos) ? d.photos : [];
+    var items = Array.isArray(d.checklist) ? d.checklist : [];
+    var css =
+      "@page{margin:16mm 14mm}" +
+      "*{box-sizing:border-box}" +
+      "body{font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#1c2420;margin:0;padding:24px;font-size:14px;line-height:1.5}" +
+      ".band{background:#17251e;color:#fff;border-radius:12px;padding:20px 22px;border-bottom:5px solid #b8860b}" +
+      ".band .co{font-size:21px;font-weight:800;letter-spacing:.2px}" +
+      ".band .doc{color:#d8b25c;font-size:15px;font-weight:700;margin-top:2px}" +
+      ".band .when{color:#cfd8d2;font-size:12.5px;margin-top:4px}" +
+      "h2{font-size:16px;margin:22px 0 8px;color:#17251e;border-bottom:2px solid #b8860b;padding-bottom:4px}" +
+      "h3{font-size:13px;margin:14px 0 4px;color:#5a4632;text-transform:uppercase;letter-spacing:.6px}" +
+      ".row{margin:3px 0}.row b{display:inline-block;min-width:86px;color:#444}" +
+      "ul.scope{margin:4px 0 4px 18px;padding:0}ul.scope li{margin:2px 0}" +
+      ".note-text{white-space:pre-wrap;background:#f6f3ec;border:1px solid #e4ddcb;border-radius:8px;padding:8px 10px;margin:4px 0}" +
+      ".pair{border:1px solid #d9d9d9;border-radius:12px;padding:12px;margin:0 0 16px;page-break-inside:avoid;break-inside:avoid}" +
+      ".pair img{display:block;max-width:100%;max-height:330px;width:auto;margin:0 auto;border-radius:8px}" +
+      ".tag{display:inline-block;background:#17251e;color:#fff;border-radius:980px;padding:2px 11px;font-size:11.5px;font-weight:700;margin-bottom:8px}" +
+      ".tag.video{background:#7a4b00}.tag.cust{background:#1d5fa8}" +
+      ".pair .pnote{margin:9px 0 0;white-space:pre-wrap}" +
+      ".pair .pnote:empty{display:none}" +
+      ".vlink{display:block;text-align:center;background:#17251e;color:#fff;border-radius:8px;padding:26px 10px;text-decoration:none;font-weight:700}" +
+      ".vlink .play{font-size:30px;display:block;margin-bottom:4px}" +
+      ".cap{color:#666;font-size:12.5px;margin-top:6px;text-align:center}" +
+      ".sat img{max-height:300px}" +
+      ".foot{margin-top:26px;border-top:1px solid #ccc;padding-top:8px;color:#555;font-size:12.5px;text-align:center}" +
+      ".printbtn{background:#b8860b;color:#fff;border:0;border-radius:10px;padding:13px 20px;font-size:15px;font-weight:700;cursor:pointer;margin:0 0 16px}" +
+      "@media print{.noprint{display:none!important}body{padding:0}}";
+    var h = '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">' +
+      '<meta name="viewport" content="width=device-width, initial-scale=1">' +
+      "<title>Site Visit Packet · PrimeGuard Preservation LLC</title><style>" + css + "</style></head><body>";
+    h += '<button type="button" class="printbtn noprint" onclick="window.print()">Print / Save as PDF</button>';
+    h += '<div class="band"><div class="co">PrimeGuard Preservation LLC</div>' +
+      '<div class="doc">Site Visit Packet</div>' +
+      (svWhen(d) ? '<div class="when">Visit: ' + esc(svWhen(d)) + "</div>" : "") + "</div>";
+    h += "<h2>Job summary</h2>";
+    if (svVendorPanel.fullAddress && d.address) h += '<p class="row"><b>Address:</b> ' + esc(d.address) + "</p>";
+    else h += '<p class="row"><b>Area:</b> ' + esc(svAreaOnly(d, leadRec)) + ". The full address comes once the job is confirmed.</p>";
+    var service = leadRec ? svScrubForVendor(leadRec.d.service || "", d, leadRec) : "";
+    if (service) h += '<p class="row"><b>Work wanted:</b> ' + esc(service) + "</p>";
+    if (items.length) {
+      var lis = items.map(function (it) {
+        var label = svScrubForVendor((it && it.label) || "", d, leadRec);
+        return label ? "<li>" + esc(label) + "</li>" : "";
+      }).join("");
+      if (lis) h += "<h3>Scope from our site visit</h3><ul class=\"scope\">" + lis + "</ul>";
+    }
+    var vn = svScrubForVendor(d.visitNotes || "", d, leadRec);
+    if (vn) h += "<h3>Visit notes</h3><div class=\"note-text\">" + esc(vn) + "</div>";
+    var bn = svScrubForVendor(d.notes || "", d, leadRec);
+    if (bn) h += "<h3>Briefing notes</h3><div class=\"note-text\">" + esc(bn) + "</div>";
+    if (d.satelliteImageUrl) {
+      h += '<div class="pair sat" style="margin-top:14px"><img src="' + esc(woPhotoBigUrl(d.satelliteImageUrl)) + '" alt="Satellite image of the property">' +
+        '<p class="cap">Satellite image of the property</p></div>';
+    }
+    if (photos.length) {
+      h += "<h2>Taken on site (" + photos.length + ")</h2>";
+      photos.forEach(function (p) {
+        var note = svScrubForVendor(p.note || "", d, leadRec);
+        h += '<div class="pair"><span class="tag' + (p.kind === "video" ? " video" : "") + '">' + svPdfTagLabel(p) + "</span>";
+        if (p.kind === "video") {
+          h += '<a class="vlink" href="' + esc(p.url) + '" target="_blank" rel="noopener"><span class="play">&#9654;</span>Video: tap to watch</a>';
+        } else {
+          h += '<img src="' + esc(woPhotoBigUrl(p.url)) + '" alt="Site visit photo">';
+        }
+        if (note) h += '<p class="pnote">' + esc(note) + "</p>";
+        h += "</div>";
+      });
+    }
+    if (media.length) {
+      h += "<h2>Sent by customer (" + media.length + ")</h2>";
+      media.forEach(function (m) {
+        h += '<div class="pair"><span class="tag cust">Sent by customer</span>';
+        if (m.kind === "video") {
+          h += '<a class="vlink" href="' + esc(m.url) + '" target="_blank" rel="noopener"><span class="play">&#9654;</span>Video: tap to watch</a>';
+        } else if (m.kind === "image") {
+          h += '<img src="' + esc(woPhotoBigUrl(m.url)) + '" alt="Photo sent by the customer">';
+        } else {
+          h += '<p style="word-break:break-all;margin:0"><a href="' + esc(m.url) + '" target="_blank" rel="noopener">' + esc(m.url) + "</a></p>";
+        }
+        h += '<p class="cap">Sent by customer</p></div>';
+      });
+    }
+    h += '<p style="margin-top:18px">Can you send us your price for this job and your earliest availability? The work order is in writing before the job starts, and crews are paid per job completed, after before and after photos and confirmation.</p>';
+    h += '<div class="foot">PrimeGuard Preservation LLC · Office: (305) 930-1922</div>';
+    h += "</body></html>";
+    return h;
+  }
+  function svOpenVisitPdf() {
+    var d = svVisitData(svOpenId);
+    var st = $("sv-action-status");
+    if (!d) return;
+    var leadRec = svLinkedLead(d);
+    var media = svCustomerMedia(d, leadRec);
+    var w = window.open("", "_blank");
+    if (!w || !w.document) {
+      if (st) st.textContent = "The visit PDF window was blocked. Allow popups for this site, then tap Visit PDF again.";
+      return;
+    }
+    w.document.write(svVisitPdfHtml(d, leadRec, media));
+    w.document.close();
+    if (w.focus) w.focus();
+    logActivity("Opened a paired site visit PDF");
+    if (st) st.textContent = "Visit PDF opened in a new tab. Use its Print / Save as PDF button to save it.";
+  }
   function svCustomerMediaHtml(media, leadRec) {
     var chip = '<span style="background:#1d5fa8;color:#fff;border-radius:980px;padding:2px 10px;font-size:.75rem;font-weight:700">Customer sent</span>';
     var head = '<div class="sr-card" style="margin-bottom:18px;border:2px solid #1d5fa8"><h4>Sent by customer (' + media.length + ") " + chip + "</h4>";
@@ -12855,6 +13132,7 @@
       (existingWo
         ? '<button type="button" class="btn btn-ghost" data-svopenwo="' + esc(existingWo) + '" style="padding:14px 20px;font-weight:700">Open work order' + (d.workOrderTicket ? " " + esc(d.workOrderTicket) : "") + "</button>"
         : '<button type="button" class="btn btn-ghost" data-svconvert="1" style="padding:14px 20px;font-weight:700"' + (svConverting ? " disabled" : "") + ">" + (svConverting ? "Creating work order..." : "Convert to work order") + "</button>") +
+      '<button type="button" class="btn btn-ghost" data-svpdf="1" style="padding:14px 20px;font-weight:700">Visit PDF</button>' +
       "</div>";
     if (svConvertResult && svConvertResult.visitId === svOpenId) {
       html += '<p style="margin:12px 0 0;font-weight:600">Work order ' + esc(svConvertResult.ticket || "") +
@@ -13038,6 +13316,7 @@
     var items = Array.isArray(d.checklist) ? d.checklist : [];
     var photos = Array.isArray(d.photos) ? d.photos : [];
     var leadRec = svLinkedLead(d);
+    var scopeItems = svScopeChecklist(leadRec);
     var customerMedia = svCustomerMedia(d, leadRec);
     var checkHtml = items.length ? items.map(function (it, idx) {
       return '<label style="display:flex;gap:10px;align-items:flex-start;padding:7px 0;border-bottom:1px solid var(--line)">' +
@@ -13045,6 +13324,28 @@
         '<span style="' + (it.done ? "text-decoration:line-through;color:var(--faint)" : "") + '">' + esc(it.label || "") + "</span></label>";
     }).join("") : '<p class="sr-faint">No checklist items yet. Add the first one below.</p>';
     var photoHtml = photos.length ? '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px">' + photos.map(function (p, idx) {
+      if (p.kind === "video") {
+        // v157: saved video entry. A labeled link tile, never an
+        // <img> and never the photo lightbox (no data-wophoto): the
+        // link opens the video itself in a new tab. Tag, note and
+        // Remove ride the same per-index flows as photos.
+        return '<div class="sr-card" style="padding:12px;margin:0">' +
+          '<a href="' + esc(p.url) + '" target="_blank" rel="noopener" aria-label="Play site visit video" style="display:flex;align-items:center;justify-content:center;flex-direction:column;gap:6px;width:100%;height:230px;border-radius:10px;background:#111;color:#fff;text-decoration:none">' +
+          '<span style="font-size:2.6rem;line-height:1">&#9654;</span>' +
+          '<span style="font-weight:700">&#127909; Video: tap to play</span></a>' +
+          '<div style="display:flex;gap:8px;align-items:center;margin-top:10px">' +
+          '<select data-svtag="' + idx + '" style="flex:1;font:inherit;font-size:1rem;padding:10px;border-radius:8px;border:1px solid var(--line);background:transparent;color:inherit">' +
+          '<option value=""' + (!p.tag ? " selected" : "") + ">Video</option>" +
+          '<option value="before"' + (p.tag === "before" ? " selected" : "") + ">Before</option>" +
+          '<option value="after"' + (p.tag === "after" ? " selected" : "") + ">After</option></select>" +
+          '<button type="button" class="btn btn-ghost btn-sm" data-svphotodel="' + idx + '">Remove</button></div>' +
+          '<label style="display:block;margin-top:12px;font-weight:600">Note for this video' +
+          '<textarea data-svnote="' + idx + '" rows="3" placeholder="Type a note about this video" style="display:block;width:100%;box-sizing:border-box;margin-top:6px;font:inherit;font-size:16px;line-height:1.4;padding:12px;border-radius:10px;border:1px solid var(--line);background:rgba(127,127,127,.08);color:inherit">' + esc(p.note || "") + '</textarea></label>' +
+          '<button type="button" class="btn btn-gold" data-svnotesave="' + idx + '" style="width:100%;margin-top:8px;padding:12px">Save note</button>' +
+          '<p class="sr-faint" data-svnotestatus="' + idx + '" style="margin:6px 0 0"></p>' +
+          (p.by ? '<p class="sr-faint" style="margin:6px 0 0">' + esc(p.by) + "</p>" : "") +
+          "</div>";
+      }
       return '<div class="sr-card" style="padding:12px;margin:0">' +
         '<button type="button" class="woq-thumb-btn" data-wophoto="' + esc(woPhotoBigUrl(p.url)) + '" data-wophotoorig="' + esc(p.url) + '" aria-label="View photo full size" style="display:block;width:100%"><img src="' + esc(p.url) + '" alt="site visit photo" loading="lazy" style="width:100%;height:230px;object-fit:cover;border-radius:10px;display:block"></button>' +
         '<div style="display:flex;gap:8px;align-items:center;margin-top:10px">' +
@@ -13090,13 +13391,20 @@
       '<div class="sr-card" style="margin-bottom:18px"><h4>Visit checklist</h4>' + checkHtml +
       '<div style="display:flex;gap:8px;margin-top:10px">' +
       '<input type="text" id="sv-additem" placeholder="Add a checklist item" style="flex:1;font:inherit;font-size:.9rem;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:transparent;color:inherit">' +
-      '<button type="button" class="btn btn-gold btn-sm" data-svadditem="1">Add</button></div></div>' +
+      '<button type="button" class="btn btn-gold btn-sm" data-svadditem="1">Add</button></div>' +
+      (scopeItems.length ? '<button type="button" class="btn btn-ghost btn-sm" data-svscopegen="1" style="margin-top:10px">Generate from customer scope</button>' : "") +
+      '<p class="sr-faint" id="sv-checklist-status" style="margin:6px 0 0">' + esc(svChecklistMsg) + '</p></div>' +
       '<div class="sr-card" style="margin-bottom:18px;border:2px solid #b8860b"><h4>Taken on site (' + photos.length + ') <span style="background:#1e7d46;color:#fff;border-radius:980px;padding:2px 10px;font-size:.75rem;font-weight:700">On site</span></h4>' + photoHtml +
       '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px">' +
       '<label class="btn btn-gold" for="sv-photo-cam">Take a photo</label>' +
       '<input type="file" id="sv-photo-cam" accept="image/*" capture="environment" class="hidden">' +
       '<label class="btn btn-ghost" for="sv-photo-lib">Add from gallery</label>' +
-      '<input type="file" id="sv-photo-lib" accept="image/*" multiple class="hidden"></div>' +
+      '<input type="file" id="sv-photo-lib" accept="image/*" multiple class="hidden">' +
+      '<label class="btn btn-gold" for="sv-video-cam">Record a video</label>' +
+      '<input type="file" id="sv-video-cam" accept="video/*" capture="environment" class="hidden">' +
+      '<label class="btn btn-ghost" for="sv-video-lib">Add videos</label>' +
+      '<input type="file" id="sv-video-lib" accept="video/*" multiple class="hidden"></div>' +
+      '<p class="sr-faint" style="margin:8px 0 0">Videos up to 25 MB each. Keep them short: a slow walk-through is plenty.</p>' +
       '<div id="sv-pending" style="margin-top:12px"></div>' +
       '<p class="sr-faint" id="sv-upload-status" style="margin:8px 0 0"></p></div>';
     svRenderPending();
@@ -13105,21 +13413,25 @@
     var box = $("sv-pending");
     if (!box) return;
     if (!svPending.length) { box.innerHTML = ""; return; }
+    var hasVideo = svPending.some(function (p) { return p.kind === "video"; });
     box.innerHTML = '<h4 style="margin:0 0 8px">Ready to save (' + svPending.length + ")</h4>" +
       svPending.map(function (p, idx) {
+        var isVideo = p.kind === "video";
         return '<div class="sr-card" style="padding:12px;margin:0 0 14px">' +
-          '<img src="' + p.dataUrl + '" alt="pending photo" style="width:100%;height:230px;object-fit:cover;border-radius:10px;display:block">' +
+          (isVideo
+            ? '<video controls preload="metadata" src="' + p.objectUrl + '" style="width:100%;height:230px;object-fit:cover;border-radius:10px;display:block;background:#111"></video>'
+            : '<img src="' + p.dataUrl + '" alt="pending photo" style="width:100%;height:230px;object-fit:cover;border-radius:10px;display:block">') +
           '<div style="display:flex;gap:8px;align-items:center;margin-top:10px">' +
           '<select data-svptag="' + idx + '" style="flex:1;font:inherit;font-size:1rem;padding:10px;border-radius:8px;border:1px solid var(--line);background:transparent;color:inherit">' +
-          '<option value=""' + (!p.tag ? " selected" : "") + ">Photo</option>" +
+          '<option value=""' + (!p.tag ? " selected" : "") + ">" + (isVideo ? "Video" : "Photo") + "</option>" +
           '<option value="before"' + (p.tag === "before" ? " selected" : "") + ">Before</option>" +
           '<option value="after"' + (p.tag === "after" ? " selected" : "") + ">After</option></select>" +
           '<button type="button" class="btn btn-ghost btn-sm" data-svpdel="' + idx + '">Drop</button></div>' +
-          '<label style="display:block;margin-top:12px;font-weight:600">Note for this photo' +
-          '<textarea data-svpnote="' + idx + '" rows="3" placeholder="Type a note about this photo" style="display:block;width:100%;box-sizing:border-box;margin-top:6px;font:inherit;font-size:16px;line-height:1.4;padding:12px;border-radius:10px;border:1px solid var(--line);background:rgba(127,127,127,.08);color:inherit">' + esc(p.note || "") + '</textarea></label>' +
+          '<label style="display:block;margin-top:12px;font-weight:600">Note for this ' + (isVideo ? "video" : "photo") +
+          '<textarea data-svpnote="' + idx + '" rows="3" placeholder="Type a note about this ' + (isVideo ? "video" : "photo") + '" style="display:block;width:100%;box-sizing:border-box;margin-top:6px;font:inherit;font-size:16px;line-height:1.4;padding:12px;border-radius:10px;border:1px solid var(--line);background:rgba(127,127,127,.08);color:inherit">' + esc(p.note || "") + '</textarea></label>' +
           "</div>";
       }).join("") +
-      '<button type="button" class="btn btn-gold" data-svupload="1" style="margin-top:12px;width:100%;padding:14px">Save photos to this visit</button>';
+      '<button type="button" class="btn btn-gold" data-svupload="1" style="margin-top:12px;width:100%;padding:14px">Save ' + (hasVideo ? "photos and videos" : "photos") + ' to this visit</button>';
   }
   function svSavePhotoNote(idx, value, statusEl) {
     var d = svVisitData(svOpenId); if (!d) return;
@@ -13146,11 +13458,24 @@
     var queue = svPending.slice();
     svPending = [];
     svRenderPending();
-    say("Uploading " + queue.length + " photo" + (queue.length === 1 ? "" : "s") + "...");
+    var nPhotos = queue.filter(function (p) { return p.kind !== "video"; }).length;
+    var nVideos = queue.length - nPhotos;
+    function svCounts(np, nv) {
+      var parts = [];
+      if (np) parts.push(np + " photo" + (np === 1 ? "" : "s"));
+      if (nv) parts.push(nv + " video" + (nv === 1 ? "" : "s"));
+      return parts.join(" and ");
+    }
+    say("Uploading " + svCounts(nPhotos, nVideos) + "...");
     var saved = [];
     var chain = Promise.resolve();
     queue.forEach(function (p) {
       chain = chain.then(function () {
+        if (p.kind === "video") {
+          return svUploadOneVisitVideo(p.file).then(function (url) {
+            if (url) saved.push({ id: "p" + Date.now() + Math.floor(Math.random() * 100000), url: url, kind: "video", tag: p.tag || "", note: p.note || "", by: me ? (me.email || "") : "", at: new Date().toISOString() });
+          });
+        }
         return svUploadOneVisitPhoto(p.payload).then(function (url) {
           if (url) saved.push({ id: "p" + Date.now() + Math.floor(Math.random() * 100000), url: url, tag: p.tag || "", note: p.note || "", by: me ? (me.email || "") : "", at: new Date().toISOString() });
         });
@@ -13162,10 +13487,13 @@
       var photos = (d && Array.isArray(d.photos) ? d.photos : []).concat(saved);
       return db.collection("site_visits").doc(svOpenId).update({ photos: photos, updatedAt: firebase.firestore.FieldValue.serverTimestamp() })
         .then(function () {
-          logActivity("Added " + saved.length + " photo(s) to a site visit");
-          say("Saved " + saved.length + " photo" + (saved.length === 1 ? "" : "s") + ". The office can see them now.");
+          var sp = saved.filter(function (p) { return p.kind !== "video"; }).length;
+          logActivity("Added " + svCounts(sp, saved.length - sp) + " to a site visit");
+          var msg = "Saved " + svCounts(sp, saved.length - sp) + ". The office can see them now.";
+          if (saved.length < queue.length) msg += " " + (queue.length - saved.length) + " did not upload; check the connection and add those again.";
+          say(msg);
         });
-    }).catch(function (e) { say("Could not save photos: " + (e.message || e)); });
+    }).catch(function (e) { say("Could not save media: " + (e.message || e)); });
   }
   function svWireOnce() {
     if (svWired) return;
@@ -13207,6 +13535,7 @@
       }).then(function (ref) {
         logActivity("Opened a site visit: " + name);
         form.reset();
+        svFormAutoText = null;
         svOpenId = ref.id;
         renderSiteVisits();
       }).catch(function (e) {
@@ -13217,8 +13546,8 @@
     sec.addEventListener("click", function (e) {
       var t = e.target;
       var openBtn = t.closest ? t.closest("[data-svopen]") : null;
-      if (openBtn) { svOpenId = openBtn.getAttribute("data-svopen"); svPending = []; svVendorPanel = { open: false, vendorId: "", fullAddress: false, packet: null, packetKey: "" }; renderSiteVisitDetail(); window.scrollTo({ top: 0, behavior: "smooth" }); return; }
-      if (t.closest && t.closest("[data-svclose]")) { svOpenId = null; svPending = []; var w = $("sv-detail"); if (w) w.innerHTML = ""; return; }
+      if (openBtn) { svOpenId = openBtn.getAttribute("data-svopen"); svPending = []; svChecklistMsg = ""; svVendorPanel = { open: false, vendorId: "", fullAddress: false, packet: null, packetKey: "" }; renderSiteVisitDetail(); window.scrollTo({ top: 0, behavior: "smooth" }); return; }
+      if (t.closest && t.closest("[data-svclose]")) { svOpenId = null; svPending = []; svChecklistMsg = ""; var w = $("sv-detail"); if (w) w.innerHTML = ""; return; }
       if (t.closest && t.closest("[data-svstatus]")) {
         var d0 = svVisitData(svOpenId); if (!d0) return;
         db.collection("site_visits").doc(svOpenId).update({ status: d0.status === "done" ? "scheduled" : "done", updatedAt: firebase.firestore.FieldValue.serverTimestamp() })
@@ -13231,6 +13560,28 @@
         var items1 = (Array.isArray(d1.checklist) ? d1.checklist : []).concat([{ label: inp.value.trim(), done: false }]);
         db.collection("site_visits").doc(svOpenId).update({ checklist: items1, updatedAt: firebase.firestore.FieldValue.serverTimestamp() })
           .catch(function (e2) { alert("Could not add the item: " + (e2.message || e2)); });
+        return;
+      }
+      if (t.closest && t.closest("[data-svscopegen]")) {
+        var dG = svVisitData(svOpenId); if (!dG) return;
+        var genG = svScopeChecklist(svLinkedLead(dG));
+        if (!genG.length) { svChecklistMsg = "No customer scope found on the linked lead to build from."; renderSiteVisitDetail(); return; }
+        var curG = Array.isArray(dG.checklist) ? dG.checklist : [];
+        var haveG = {};
+        curG.forEach(function (it) { haveG[svScopeKey(it && it.label)] = true; });
+        var addedG = [];
+        genG.forEach(function (label) {
+          var kG = svScopeKey(label);
+          if (!haveG[kG]) { haveG[kG] = true; addedG.push({ label: label, done: false }); }
+        });
+        if (!addedG.length) { svChecklistMsg = "The checklist already covers the customer scope. Nothing added."; renderSiteVisitDetail(); return; }
+        db.collection("site_visits").doc(svOpenId).update({ checklist: curG.concat(addedG), updatedAt: firebase.firestore.FieldValue.serverTimestamp() })
+          .then(function () {
+            svChecklistMsg = "Added " + addedG.length + " item" + (addedG.length === 1 ? "" : "s") + " from the customer scope.";
+            logActivity("Generated site visit checklist items from the customer scope");
+            renderSiteVisitDetail();
+          })
+          .catch(function (e2) { svChecklistMsg = "Could not add the scope items: " + (e2.message || e2); renderSiteVisitDetail(); });
         return;
       }
       var delBtn = t.closest ? t.closest("[data-svphotodel]") : null;
@@ -13270,6 +13621,7 @@
         renderSiteVisitDetail();
         return;
       }
+      if (t.closest && t.closest("[data-svpdf]")) { svOpenVisitPdf(); return; }
       var sendBtn = t.closest ? t.closest("[data-svvendorsend]") : null;
       if (sendBtn) { if (!sendBtn.disabled) svSendVendorPacket(sendBtn.getAttribute("data-svvendorsend")); return; }
       if (t.closest && t.closest("[data-svconvert]")) { svConvertVisit(); return; }
@@ -13281,6 +13633,20 @@
     });
     sec.addEventListener("change", function (e) {
       var t = e.target;
+      if (t.id === "sv-f-lead") {
+        // v157 part 4: prefill the checklist box from the picked
+        // lead's requested scope, but only into an empty box or one
+        // still holding the last auto-fill, never over hand typing.
+        var boxF = $("sv-f-items");
+        if (boxF) {
+          var linesF = svScopeChecklist(svLeadById(t.value)).join("\n");
+          if (boxF.value.trim() === "" || (svFormAutoText !== null && boxF.value === svFormAutoText)) {
+            boxF.value = linesF;
+            svFormAutoText = linesF;
+          }
+        }
+        return;
+      }
       if (t.id === "sv-vendor-pick") { svVendorPanel.vendorId = t.value; svVendorPanel.packet = null; renderSiteVisitDetail(); return; }
       if (t.id === "sv-vendor-full") { svVendorPanel.fullAddress = !!t.checked; svVendorPanel.packet = null; renderSiteVisitDetail(); return; }
       if (t.id === "sv-photo-cam" || t.id === "sv-photo-lib") {
@@ -13290,12 +13656,28 @@
         var status = $("sv-upload-status");
         if (status) status.textContent = "Preparing " + files.length + " photo" + (files.length === 1 ? "" : "s") + "...";
         files.forEach(function (f) {
-          pgCompressPhotoFile(f).then(function (payload) {
+          pgCompressPhotoFile(f, { stamp: true }).then(function (payload) {
             svPending.push({ payload: payload, dataUrl: "data:image/jpeg;base64," + payload.data, tag: "", note: "" });
             if (status) status.textContent = "";
             svRenderPending();
           }).catch(function () { if (status) status.textContent = "One photo could not be read. Try it again."; });
         });
+        return;
+      }
+      if (t.id === "sv-video-cam" || t.id === "sv-video-lib") {
+        var vfiles = Array.prototype.slice.call(t.files || []);
+        t.value = "";
+        if (!vfiles.length) return;
+        var vstatus = $("sv-upload-status");
+        var rejected = [];
+        vfiles.forEach(function (f) {
+          if (f.size > SV_VIDEO_MAX_BYTES) { rejected.push(f.name || "A video"); return; }
+          svPending.push({ kind: "video", file: f, objectUrl: URL.createObjectURL(f), tag: "", note: "" });
+        });
+        if (rejected.length && vstatus) {
+          vstatus.textContent = rejected.join(", ") + (rejected.length === 1 ? " is" : " are") + " over the 25 MB video limit and could not be added. Record a shorter clip and try again.";
+        } else if (vstatus) vstatus.textContent = "";
+        svRenderPending();
         return;
       }
       if (t.hasAttribute && t.hasAttribute("data-svcheck")) {
