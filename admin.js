@@ -6271,7 +6271,35 @@
         html += '<div style="margin:10px 0;padding:10px 12px;border:1px solid var(--gold,#c9a227);border-radius:10px;background:rgba(201,162,39,.10)"><div style="font-weight:800;font-size:.88rem">⚠ Vendor needs more info (' + openReqs.length + ")</div>" + reqHtml + "</div>";
       }
     }
-    if (when) html += row("Scheduled", fmtWhen(when));
+    // v159 (Natasha, Dec 24 2026): the Scheduled row is editable in
+    // place. Wrong dates, cancellations and rain postponements used
+    // to need a hand edit in the backend (Bruna PG-1011); now staff
+    // pick a new date/time here and save, following the Job costing
+    // editor pattern above (inputs + data- button, delegated click
+    // handler near data-wopricesave). The save writes scheduledFor,
+    // the field the board sort, weather chip, customer next-visit,
+    // recurring plans and the vendor portal all read first. Without
+    // a doc id, fall back to the plain text row.
+    (function () {
+      if (!woId) { if (when) html += row("Scheduled", fmtWhen(when)); return; }
+      var schedMs = tsMs(when);
+      var p2 = function (n) { return (n < 10 ? "0" : "") + n; };
+      var dateVal = "", timeVal = "";
+      if (schedMs) {
+        var sd = new Date(schedMs);
+        dateVal = localDateKey(sd);
+        timeVal = p2(sd.getHours()) + ":" + p2(sd.getMinutes());
+      }
+      var inner = "";
+      if (when) inner = fmtWhen(when) + "<br>";
+      inner += '<span style="display:inline-flex;gap:6px;align-items:center;margin-top:4px;flex-wrap:wrap">' +
+        '<input class="wo-sched-date" type="date" value="' + esc(dateVal) + '" style="padding:5px 8px;border:1px solid var(--m-line,#ddd);border-radius:8px;font:inherit;font-size:.85rem">' +
+        '<input class="wo-sched-time" type="time" value="' + esc(timeVal) + '" style="padding:5px 8px;border:1px solid var(--m-line,#ddd);border-radius:8px;font:inherit;font-size:.85rem">' +
+        '<button type="button" class="mini hlq-action hlq-action-ghost" data-woschedsave="' + esc(woId) + '">Save schedule</button>' +
+        (when ? '<button type="button" class="mini hlq-action hlq-action-ghost" data-woschedclear="' + esc(woId) + '">Clear</button>' : "") +
+        '<span class="wo-sched-msg" style="color:#177245;font-size:.82rem;font-weight:600"></span></span>';
+      html += row("Scheduled", inner);
+    })();
     var wxPh = pgWxPlaceholder(w, woId, true);
     if (wxPh) html += row("Weather", wxPh);
     if (w.enRouteAt) html += row("On the way", fmtWhen(w.enRouteAt));
@@ -10353,6 +10381,63 @@
         db.collection("work_orders").doc(woPriceEl.getAttribute("data-wopricesave")).update({ jobPrice: val }).then(function () { loadAll(); });
         logActivity("Set a job price for costing");
       }
+    }
+    // v159: work-order schedule editor save/clear (the detail-view
+    // Scheduled row, data-woschedsave / data-woschedclear). Writes
+    // scheduledFor in the same local ISO string shape the recurring
+    // plan creator writes ("YYYY-MM-DDTHH:MM:00"; noon when no time
+    // is picked), so every reader that parses it today keeps working.
+    // A doc that already carries the legacy scheduledAt gets it
+    // mirrored to the same value, because the detail row and the
+    // vendor timeline read scheduledAt ahead of scheduledFor and
+    // would otherwise keep showing the old time. Clear deletes both.
+    var woSchedSaveEl = t.closest ? t.closest("[data-woschedsave]") : null;
+    if (woSchedSaveEl) {
+      var schedCard = woSchedSaveEl.closest(".woq-card");
+      var schedDateInp = schedCard ? schedCard.querySelector(".wo-sched-date") : null;
+      var schedTimeInp = schedCard ? schedCard.querySelector(".wo-sched-time") : null;
+      var schedMsg = schedCard ? schedCard.querySelector(".wo-sched-msg") : null;
+      var schedDateVal = schedDateInp ? String(schedDateInp.value || "") : "";
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(schedDateVal)) {
+        if (schedMsg) { schedMsg.style.color = "#c0392b"; schedMsg.textContent = "Pick a date first."; }
+      } else {
+        var schedTimeVal = schedTimeInp && /^\d{2}:\d{2}$/.test(String(schedTimeInp.value || "")) ? String(schedTimeInp.value) : "12:00";
+        var schedNewVal = schedDateVal + "T" + schedTimeVal + ":00";
+        var schedRef = db.collection("work_orders").doc(woSchedSaveEl.getAttribute("data-woschedsave"));
+        if (schedMsg) schedMsg.textContent = "Saving...";
+        schedRef.get().then(function (snap) {
+          var upd = { scheduledFor: schedNewVal, updatedAt: firebase.firestore.FieldValue.serverTimestamp() };
+          if (snap.exists && snap.data() && snap.data().scheduledAt != null) upd.scheduledAt = schedNewVal;
+          return schedRef.update(upd);
+        }).then(function () {
+          if (schedMsg) schedMsg.textContent = "Saved ✓";
+          logActivity("Rescheduled a work order to " + schedDateVal + " " + schedTimeVal);
+          loadAll();
+        }, function () {
+          if (schedMsg) { schedMsg.style.color = "#c0392b"; schedMsg.textContent = "Save failed, try again."; }
+          loadAll();
+        });
+      }
+    }
+    var woSchedClearEl = t.closest ? t.closest("[data-woschedclear]") : null;
+    if (woSchedClearEl) {
+      var clearCard = woSchedClearEl.closest(".woq-card");
+      var clearMsg = clearCard ? clearCard.querySelector(".wo-sched-msg") : null;
+      var clearRef = db.collection("work_orders").doc(woSchedClearEl.getAttribute("data-woschedclear"));
+      if (clearMsg) clearMsg.textContent = "Saving...";
+      clearRef.get().then(function (snap) {
+        var del = firebase.firestore.FieldValue.delete();
+        var upd = { scheduledFor: del, updatedAt: firebase.firestore.FieldValue.serverTimestamp() };
+        if (snap.exists && snap.data() && snap.data().scheduledAt != null) upd.scheduledAt = del;
+        return clearRef.update(upd);
+      }).then(function () {
+        if (clearMsg) clearMsg.textContent = "Saved ✓";
+        logActivity("Cleared a work order schedule");
+        loadAll();
+      }, function () {
+        if (clearMsg) { clearMsg.style.color = "#c0392b"; clearMsg.textContent = "Save failed, try again."; }
+        loadAll();
+      });
     }
     var infoReqEl = t.closest ? t.closest("[data-inforeq]") : null;
     if (infoReqEl) {
