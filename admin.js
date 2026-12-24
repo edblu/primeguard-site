@@ -1,3 +1,15 @@
+// Admin build v158 (Dec 23 2026): Team Pay monitoring on the Team
+// Scorecard. Each person's card gains an earnings strip (Accrued
+// this period, Pending payout, Paid to date) read from the
+// teampay_summaries collection, which the server-side teampay
+// mirror writes from PrimeGuard Books, the money of record. The
+// scorecard's own earnings figure stays the live estimate from
+// claims; the strip is the pay record. Access is unchanged:
+// Edwin (admin) sees everyone, and tscVisiblePeople still limits
+// each team member to their own card, so nobody can see another
+// person's pay. Customer ownership lock: a claimed customer shows
+// as taken to other specialists (the existing claim badges), and
+// Books accrues only to the recorded owner.
 // Admin build v156 (Dec 22 2026): quote open tracking. When a
 // customer opens their quote-sign link, quote-sign.js appends one
 // create-only doc to the quote_opens collection; the quote detail
@@ -12142,6 +12154,50 @@
     }
     return '<div class="yoy">Last year: ' + fmt(yoy) + delta + "</div>";
   }
+  // v158: Team Pay period math, the same anchor Books uses:
+  // biweekly Sunday to Saturday periods starting Sun Dec 20, 2026.
+  var TP_ANCHOR_YMD = [2026, 11, 20];
+  function tpPeriodForDate(d) {
+    var dayMs = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+    var anchorMs = new Date(TP_ANCHOR_YMD[0], TP_ANCHOR_YMD[1], TP_ANCHOR_YMD[2]).getTime();
+    if (dayMs < anchorMs) return null;
+    var idx = Math.floor((dayMs - anchorMs) / 864e5 / 14);
+    var start = new Date(TP_ANCHOR_YMD[0], TP_ANCHOR_YMD[1], TP_ANCHOR_YMD[2] + idx * 14);
+    var end = new Date(TP_ANCHOR_YMD[0], TP_ANCHOR_YMD[1], TP_ANCHOR_YMD[2] + idx * 14 + 13);
+    function key(x) { return x.getFullYear() + "-" + String(x.getMonth() + 1).padStart(2, "0") + "-" + String(x.getDate()).padStart(2, "0"); }
+    return { start: key(start), end: key(end), label: start.toLocaleDateString([], { month: "short", day: "numeric" }) + " to " + end.toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" }) };
+  }
+  // The teampay_summaries docs for one person (written by the
+  // mirror from Books): the doc for the current pay period, and
+  // the newest doc overall, whose pendingShare and paidToDate are
+  // the current totals.
+  function tscTpSummaryFor(personId) {
+    var docs = pgSnapDocs("tsc-summaries").filter(function (s) { return s.d.personId === personId; });
+    if (!docs.length) return null;
+    var cur = tpPeriodForDate(new Date());
+    var curDoc = null, latest = null;
+    docs.forEach(function (s) {
+      if (!latest || String(s.d.periodStart || "") > String(latest.d.periodStart || "")) latest = s;
+      if (cur && s.d.periodStart === cur.start) curDoc = s;
+    });
+    return { cur: curDoc, latest: latest, period: cur };
+  }
+  function tscTpStripHtml(person) {
+    var tp = tscTpSummaryFor(person.id);
+    var head = '<div style="margin-top:14px;padding-top:12px;border-top:1px solid rgba(140,140,140,.18)">' +
+      '<div style="font-size:.7rem;color:var(--faint);text-transform:uppercase;letter-spacing:.05em">Team Pay, from Books</div>';
+    if (!tp) return head + '<p style="font-size:.85rem;color:var(--faint);margin:6px 0 0">No Team Pay summary has synced from Books yet. Pay is tracked in PrimeGuard Books.</p></div>';
+    var accrued = tp.cur ? Number(tp.cur.d.accruedShare) || 0 : 0;
+    var pending = tp.latest ? Number(tp.latest.d.pendingShare) || 0 : 0;
+    var paid = tp.latest ? Number(tp.latest.d.paidToDate) || 0 : 0;
+    return head +
+      '<div class="tsc-grid" style="margin-top:8px">' +
+      '<div class="tsc-stat"><div class="k">Accrued this period</div><div class="v">' + homeMoney(accrued) + '</div><div class="yoy">' + (tp.period ? esc(tp.period.label) : "") + '</div></div>' +
+      '<div class="tsc-stat"><div class="k">Pending payout</div><div class="v">' + homeMoney(pending) + '</div><div class="yoy">Accrued in Books, not yet paid</div></div>' +
+      '<div class="tsc-stat"><div class="k">Paid to date</div><div class="v">' + homeMoney(paid) + '</div><div class="yoy">From Books payout records</div></div>' +
+      "</div>" +
+      '<p style="font-size:.78rem;color:var(--faint);margin:6px 0 0">The earnings figure above is the live estimate from claims. These three are the pay record from Books, the money of record.</p></div>';
+  }
   function tscVisiblePeople() {
     if (isAdmin) return tscPeopleCache;
     return tscPeopleCache.filter(function (p) { return me && (p.d.email || "").toLowerCase() === (me.email || "").toLowerCase(); });
@@ -12318,7 +12374,7 @@
       '<div class="tsc-chart"><div class="cap">Closing rate</div>' + tscGaugeSvg(cur.rate, cur.closes, cur.decided) + "</div>" +
       '<div class="tsc-chart"><div class="cap">Claims split</div>' + tscDonutSvg(person, tscClaimsCache) + "</div>" +
       '<div class="tsc-chart" style="flex:2;min-width:260px"><div class="cap">Collected and margin, ' + esc(range.label.toLowerCase()) + "</div>" + tscTrendHtml(person, tscClaimsCache, idx, range, tscPeriod) + "</div>" +
-      "</div>" + split + bonusHtml;
+      "</div>" + split + bonusHtml + tscTpStripHtml(person);
   }
   function tscRenderLeaderboard(people, idx) {
     var box = $("tsc-leaderboard"); if (!box) return;
@@ -12481,6 +12537,7 @@
       liveOn("tsc-wo", db.collection("work_orders").orderBy("createdAt", "desc").limit(500), function () { renderScorecard(); }, function () {});
       liveOn("tsc-leads", db.collection("hot_leads").orderBy("createdAt", "desc").limit(300), function () { renderScorecard(); }, function () {});
       liveOn("tsc-snaps", db.collection("scorecard_snapshots").orderBy("createdAt", "desc").limit(100), function () { renderScorecard(); }, function () {});
+      liveOn("tsc-summaries", db.collection("teampay_summaries").orderBy("periodStart", "desc").limit(200), function () { renderScorecard(); }, function () {});
       var sec = $("atab-scorecard");
       var periodSel = $("tsc-period");
       if (periodSel) periodSel.addEventListener("change", function () { tscPeriod = periodSel.value; tscBucket = null; renderScorecard(); });
