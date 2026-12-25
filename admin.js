@@ -2600,10 +2600,12 @@
     } finally { ctx.restore(); }
   }
   function pgCompressPhotoFile(file, opts) {
-    // v157 part 5: opts.stamp is opt-in ONLY from the site-visit
-    // photo intake. Every other caller (hot lead photos, work
-    // order photos) passes nothing and keeps the exact pre-v157
-    // behavior, byte for byte.
+    // v157 part 5: opts.stamp is opt-in from the site-visit photo
+    // intake. v160: the work order photo intakes opt in too (the
+    // WO detail Add photos path, via addWoPhotos, and the WO form
+    // stamps inline with the same helpers). Every other caller
+    // (hot lead photos) passes nothing and keeps the exact
+    // pre-v157 behavior, byte for byte.
     var stamp = !!(opts && opts.stamp);
     return new Promise(function (resolve, reject) {
       var img = new Image();
@@ -6427,6 +6429,28 @@
         '<input type="file" id="wo-photo-add-' + esc(woId) + '" accept="image/*" multiple class="hidden" data-wophotoadd="' + esc(woId) + '">' +
         '<span class="pg-photo-status" data-wophotostatus="' + esc(woId) + '"></span></div>';
     }
+    // v160 (Natasha, Dec 24, 2026): one-step send of the job's
+    // photos to the customer. The button opens a small panel with
+    // the message preview and the customer's email and phone (from
+    // the linked customer record, loaded by the handler near
+    // addWoPhotos). Email and Text are the dashboard's usual
+    // mailto: / sms: links prefilled with the photo links; clicking
+    // one also stamps photosSentAt / photosSentVia / photosSentTo /
+    // photosSentCount on the work order, so the next person to open
+    // the job sees the photos already went out, and when.
+    if (woId && photoUrls.length) {
+      html += '<div class="pg-photo-tools" style="margin-top:6px"><button type="button" class="btn btn-ghost btn-sm" data-wophotosend="' + esc(woId) + '">Send photos to customer</button>' +
+        (w.photosSentAt ? ' <span class="sr-faint">Sent ' + esc(fmtWhen(w.photosSentAt)) + (w.photosSentVia ? " by " + esc(w.photosSentVia) : "") + (w.photosSentTo ? " to " + esc(w.photosSentTo) : "") + "</span>" : "") +
+        "</div>" +
+        '<div class="wo-sendphotos hidden" data-wophotospanel="' + esc(woId) + '" style="margin-top:8px">' +
+        '<p class="sr-faint" data-wophotoswho="' + esc(woId) + '">Loading customer contact...</p>' +
+        '<p data-wophotosmsg="' + esc(woId) + '" style="white-space:pre-wrap;margin:6px 0"></p>' +
+        '<div class="pg-photo-tools">' +
+        '<a class="btn btn-gold btn-sm hidden" data-wophotoemail="' + esc(woId) + '" href="#">Email photos</a> ' +
+        '<a class="btn btn-ghost btn-sm hidden" data-wophototext="' + esc(woId) + '" href="#">Text photos</a>' +
+        '<span class="pg-photo-status" data-wophotosstatus="' + esc(woId) + '"></span>' +
+        "</div></div>";
+    }
     var vids = woVideoLinks(w);
     if (vids.length) {
       html += '<div class="woq-dblock"><h4>Videos</h4><p class="woq-vids">' +
@@ -7318,7 +7342,12 @@
      Add reuses the v87 helpers (pgCompressPhotoFile compresses,
      pgUploadOnePhoto POSTs one photo at a time to the Apps Script
      photo endpoint), then arrayUnions the hosted URLs. Both live on
-     the work order doc itself, so there is no mirror step. */
+     the work order doc itself, so there is no mirror step.
+     v160 (Natasha, Dec 24, 2026): Add stamps each photo with the
+     v157 bottom-left date/time stamp (pgCompressPhotoFile with
+     { stamp: true }), the same look site-visit photos carry, so a
+     work order photo shows when it was taken. Photos already on a
+     work order are NOT restamped; the stamp is drawn at upload. */
   function removeWoPhoto(id, url) {
     if (!id || !url) return;
     var it = woOrders.find(function (x) { return x.id === id; });
@@ -7346,7 +7375,7 @@
     files.forEach(function (f) {
       chain = chain.then(function () {
         say("Uploading " + (done + 1) + " of " + files.length + "...");
-        return pgCompressPhotoFile(f).then(pgUploadOnePhoto).then(function (u) { if (u) urls.push(u); done++; });
+        return pgCompressPhotoFile(f, { stamp: true }).then(pgUploadOnePhoto).then(function (u) { if (u) urls.push(u); done++; });
       });
     });
     chain.then(function () {
@@ -7363,6 +7392,102 @@
   document.addEventListener("change", function (e) {
     var inp = e.target && e.target.closest ? e.target.closest("[data-wophotoadd]") : null;
     if (inp) addWoPhotos(inp.getAttribute("data-wophotoadd"), inp);
+  });
+
+  /* v160: Send photos to customer (the panel woDetailHtml renders
+     next to Add photos). One delegated click handler covers the
+     panel toggle and the two send links. The links are plain
+     mailto: / sms: anchors whose hrefs the toggle fills in once
+     the customer contact loads; a send click is NOT intercepted,
+     the anchor opens the staff member's own mail or messages app,
+     and the handler only stamps the work order so the send is on
+     the record. All lookups stay inside the job's .woq-card, the
+     same scoping the price and schedule editors use. */
+  function woShareDateLabel(w) {
+    var ms = tsMs(w.scheduledFor) || tsMs(w.planLastDone) || tsMs(w.updatedAt);
+    return ms ? new Date(ms).toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" }) : "";
+  }
+  function woPhotoShareText(w, urls) {
+    var first = String(w.customerName || "").trim().split(/\s+/)[0];
+    var lines = [];
+    lines.push(first ? "Hi " + first + "," : "Hi,");
+    lines.push("");
+    lines.push("Here are the photos from your PrimeGuard visit" + (woShareDateLabel(w) ? " on " + woShareDateLabel(w) : "") +
+      (w.address ? " at " + w.address : "") + " (" + urls.length + (urls.length === 1 ? " photo" : " photos") + "):");
+    urls.forEach(function (u, i) { lines.push("Photo " + (i + 1) + ": " + u); });
+    lines.push("");
+    lines.push("Thank you,");
+    lines.push("PrimeGuard Preservation LLC, (305) 930-1922");
+    return lines.join("\n");
+  }
+  function woStampPhotosSent(id, via, to, count) {
+    db.collection("work_orders").doc(id).update({
+      photosSentAt: firebase.firestore.FieldValue.serverTimestamp(),
+      photosSentVia: via,
+      photosSentTo: to || "",
+      photosSentCount: count,
+      updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+    }).then(function () { loadAll(); }).catch(function () { /* the send already opened in the staff app; the stamp is best-effort */ });
+  }
+  document.addEventListener("click", function (e) {
+    var t = e.target;
+    if (!t || !t.closest) return;
+    var emailA = t.closest("[data-wophotoemail]");
+    var textA = t.closest("[data-wophototext]");
+    if (emailA || textA) {
+      var a = emailA || textA;
+      var wid = a.getAttribute(emailA ? "data-wophotoemail" : "data-wophototext");
+      var it2 = woOrders.find(function (x) { return x.id === wid; });
+      var n = it2 && Array.isArray(it2.d.photos) ? it2.d.photos.filter(function (u) { return typeof u === "string" && /^https?:\/\//i.test(u); }).length : 0;
+      woStampPhotosSent(wid, emailA ? "email" : "text", a.getAttribute("data-wophotosto") || "", n);
+      var card2 = a.closest(".woq-card");
+      var st2 = card2 ? card2.querySelector("[data-wophotosstatus]") : null;
+      if (st2) st2.textContent = "Opening your " + (emailA ? "email" : "messages") + " app...";
+      return; // let the anchor navigate to mailto: / sms:
+    }
+    var sendBtn = t.closest("[data-wophotosend]");
+    if (!sendBtn) return;
+    var id = sendBtn.getAttribute("data-wophotosend");
+    var card = sendBtn.closest(".woq-card");
+    var panel = card ? card.querySelector('[data-wophotospanel="' + id + '"]') : null;
+    if (!panel) return;
+    var opening = panel.classList.contains("hidden");
+    panel.classList.toggle("hidden");
+    if (!opening || panel.getAttribute("data-wophotosloaded")) return;
+    panel.setAttribute("data-wophotosloaded", "1");
+    var it = woOrders.find(function (x) { return x.id === id; });
+    var w = (it && it.d) || {};
+    var urls = (Array.isArray(w.photos) ? w.photos : []).filter(function (u) { return typeof u === "string" && /^https?:\/\//i.test(u); }).map(woPhotoBigUrl);
+    var whoEl = panel.querySelector("[data-wophotoswho]");
+    var msgEl = panel.querySelector("[data-wophotosmsg]");
+    var emailEl = panel.querySelector("[data-wophotoemail]");
+    var textEl = panel.querySelector("[data-wophototext]");
+    var stEl = panel.querySelector("[data-wophotosstatus]");
+    if (msgEl) msgEl.textContent = woPhotoShareText(w, urls);
+    function fill(email, phone) {
+      var msg = woPhotoShareText(w, urls);
+      if (email && emailEl) {
+        emailEl.setAttribute("href", "mailto:" + encodeURIComponent(email) + "?subject=" + encodeURIComponent("Your PrimeGuard visit photos" + (woShareDateLabel(w) ? ", " + woShareDateLabel(w) : "")) + "&body=" + encodeURIComponent(msg));
+        emailEl.setAttribute("data-wophotosto", email);
+        emailEl.classList.remove("hidden");
+      }
+      if (phone && textEl) {
+        textEl.setAttribute("href", "sms:" + encodeURIComponent(phone) + "?&body=" + encodeURIComponent(msg));
+        textEl.setAttribute("data-wophotosto", phone);
+        textEl.classList.remove("hidden");
+      }
+      if (whoEl) whoEl.textContent = (w.customerName || "Customer") + (email ? " · " + email : "") + (phone ? " · " + phone : "");
+      if (!email && !phone && stEl) stEl.textContent = "No email or phone on file for this customer.";
+    }
+    var directEmail = w.customerEmail || "", directPhone = w.customerPhone || "";
+    if (w.customerId) {
+      db.collection("customers").doc(w.customerId).get().then(function (snap) {
+        var d = snap && snap.exists ? snap.data() : {};
+        var em = d.email || (/@/.test(d.contact || "") ? d.contact : "") || directEmail;
+        var ph = d.phone || (d.contact && !/@/.test(d.contact) ? d.contact : "") || directPhone;
+        fill(em, ph);
+      }).catch(function () { fill(directEmail, directPhone); });
+    } else fill(directEmail, directPhone);
   });
 
   function deleteWorkOrder(id) {
@@ -9923,7 +10048,12 @@
         var max = 1600, r = Math.min(1, max / Math.max(img.width, img.height));
         var c = document.createElement("canvas");
         c.width = Math.round(img.width * r); c.height = Math.round(img.height * r);
-        c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+        var ctx = c.getContext("2d");
+        ctx.drawImage(img, 0, 0, c.width, c.height);
+        // v160: photos picked in the work order form get the v157
+        // date/time stamp too, same as site-visit photos (Natasha,
+        // Dec 24, 2026).
+        pgStampPhotoTime(ctx, c.width, c.height, pgPhotoTakenAt(f));
         var url = c.toDataURL("image/jpeg", 0.82);
         pendingPhotos.push({ filename: f.name, mimeType: "image/jpeg", data: url.split(",")[1] });
         var th = document.createElement("img"); th.src = url;
@@ -12184,13 +12314,13 @@
       '<text x="90" y="94" text-anchor="middle" font-size="10" fill="#8a8778">closing rate, target ' + TSC_GATE + '%</text></svg>';
   }
   function tscDonutSvg(person, claims) {
-    var won = 0, lost = 0, open = 0;
+    var won = 0, lost = 0, open = 0, neverserved = 0;
     claims.forEach(function (c) {
       if (c.d.personId !== person.id) return;
-      if (c.d.status === "closed_won") won++; else if (c.d.status === "closed_lost") lost++; else open++;
+      if (c.d.status === "closed_won") won++; else if (c.d.status === "closed_lost") lost++; else if (c.d.status === "never_served") neverserved++; else open++;
     });
-    var total = won + lost + open;
-    var segs = [[won, "#1e8a4f", "closed_won", "Closed won"], [lost, "#c0392b", "closed_lost", "Closed lost"], [open, "#d9ab2b", "open", "Still open"]];
+    var total = won + lost + open + neverserved;
+    var segs = [[won, "#1e8a4f", "closed_won", "Closed won"], [lost, "#c0392b", "closed_lost", "Closed lost"], [open, "#d9ab2b", "open", "Still open"], [neverserved, "#8a8778", "never_served", "Never served"]];
     var r = 52, circ = 2 * Math.PI * r, off = 0, out = "";
     segs.forEach(function (sg) {
       if (!sg[0]) return;
@@ -12495,7 +12625,7 @@
       return (tsMs(b.d.claimedAt) || tsMs(b.d.createdAt)) - (tsMs(a.d.claimedAt) || tsMs(a.d.createdAt));
     });
     function fbtn(v, label) { return '<button type="button" class="tsc-fbtn' + (tscFilter === v ? " active" : "") + '" data-tscfilter="' + v + '">' + label + "</button>"; }
-    var html = '<div class="tsc-filters">' + fbtn("all", "All") + fbtn("open", "Open") + fbtn("closed_won", "Won") + fbtn("closed_lost", "Lost") +
+    var html = '<div class="tsc-filters">' + fbtn("all", "All") + fbtn("open", "Open") + fbtn("closed_won", "Won") + fbtn("closed_lost", "Lost") + fbtn("never_served", "Never served") +
       (tscBucket ? '<span class="tsc-chip tsc-chip-gold">' + esc(tscBucket.label) + ' <button type="button" data-tscbucketclear="1" style="background:none;border:0;color:inherit;cursor:pointer;font:inherit;padding:0 0 0 4px">&times;</button></span>' : "") +
       '<span style="font-size:.82rem;color:var(--faint)">' + rows.length + (rows.length === 1 ? " claim" : " claims") + "</span></div>";
     if (!rows.length) html += '<p style="color:var(--faint)">' + (tscClaimsCache.length ? "No claims match. Claim a contract above to start a scorecard." : "No claims yet. Claim a contract above, or claim a lead from Hot Leads, to start a scorecard.") + "</p>";
@@ -12504,7 +12634,7 @@
       var person = ids[d.personId];
       var stale = d.status === "open" && fin.activityMs && (Date.now() - fin.activityMs) > TSC_STALE_DAYS * 864e5;
       var days = stale ? Math.floor((Date.now() - fin.activityMs) / 864e5) : 0;
-      var pill = d.status === "closed_won" ? '<span class="tsc-chip tsc-chip-green">Won</span>' : d.status === "closed_lost" ? '<span class="tsc-chip tsc-chip-red">Lost</span>' : '<span class="tsc-chip tsc-chip-gold">Open</span>';
+      var pill = d.status === "closed_won" ? '<span class="tsc-chip tsc-chip-green">Won</span>' : d.status === "closed_lost" ? '<span class="tsc-chip tsc-chip-red">Lost</span>' : d.status === "never_served" ? '<span class="tsc-chip tsc-chip-grey">Never served</span>' : '<span class="tsc-chip tsc-chip-gold">Open</span>';
       var canManage = isAdmin || (me && (d.personEmail || "").toLowerCase() === (me.email || "").toLowerCase());
       var when = tsMs(d.claimedAt) || tsMs(d.createdAt);
       html += '<div class="arow"><div class="grow"><strong>' + esc(fin.title) + "</strong>" + pill +
@@ -12512,7 +12642,7 @@
         "<small>" + esc(person ? (person.d.name || "") : (d.personName || "")) + " · claimed " + (when ? new Date(when).toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" }) : "") +
         (fin.collected ? " · collected " + homeMoney(fin.collected) : "") + (fin.margin != null && d.status === "closed_won" ? " · margin " + homeMoney(fin.margin) : "") + "</small></div>" +
         (canManage ? '<span style="display:flex;gap:6px;flex-wrap:wrap">' +
-          (d.status === "open" ? '<button type="button" class="mini" data-tscact="won" data-id="' + c.id + '">Won</button><button type="button" class="mini" data-tscact="lost" data-id="' + c.id + '">Lost</button>' : '<button type="button" class="mini" data-tscact="reopen" data-id="' + c.id + '">Reopen</button>') +
+          (d.status === "open" ? '<button type="button" class="mini" data-tscact="won" data-id="' + c.id + '">Won</button><button type="button" class="mini" data-tscact="lost" data-id="' + c.id + '">Lost</button><button type="button" class="mini" data-tscact="neverserved" data-id="' + c.id + '">Never served</button>' : (d.status === "closed_won" ? '<button type="button" class="mini" data-tscact="neverserved" data-id="' + c.id + '">Never served</button>' : "") + '<button type="button" class="mini" data-tscact="reopen" data-id="' + c.id + '">Reopen</button>') +
           '<button type="button" class="mini danger" data-tscact="del" data-id="' + c.id + '">Delete</button></span>' : "") +
         "</div>";
     });
@@ -12693,6 +12823,7 @@
           var kind = act.getAttribute("data-tscact"), id = act.getAttribute("data-id");
           var now = firebase.firestore.FieldValue.serverTimestamp();
           if (kind === "won" || kind === "lost") db.collection("scorecard_claims").doc(id).update({ status: kind === "won" ? "closed_won" : "closed_lost", decidedAt: now, updatedAt: now }).catch(function (err4) { alert("Could not update: " + (err4.message || err4)); });
+          else if (kind === "neverserved") db.collection("scorecard_claims").doc(id).update({ status: "never_served", decidedAt: now, updatedAt: now }).catch(function (errNs) { alert("Could not update: " + (errNs.message || errNs)); });
           else if (kind === "reopen") db.collection("scorecard_claims").doc(id).update({ status: "open", decidedAt: null, updatedAt: now }).catch(function (err5) { alert("Could not update: " + (err5.message || err5)); });
           else if (kind === "del") { if (confirm("Delete this claim? The contract goes back to unclaimed.")) db.collection("scorecard_claims").doc(id).delete().catch(function (err6) { alert("Could not delete: " + (err6.message || err6)); }); }
           else if (kind === "savepct") {
@@ -13475,6 +13606,7 @@
           '<a href="' + esc(p.url) + '" target="_blank" rel="noopener" aria-label="Play site visit video" style="display:flex;align-items:center;justify-content:center;flex-direction:column;gap:6px;width:100%;height:230px;border-radius:10px;background:#111;color:#fff;text-decoration:none">' +
           '<span style="font-size:2.6rem;line-height:1">&#9654;</span>' +
           '<span style="font-weight:700">&#127909; Video: tap to play</span></a>' +
+          (p.aiVideo ? '<p style="margin:8px 0 0;font-weight:700">AI before / after video</p>' : "") +
           '<div style="display:flex;gap:8px;align-items:center;margin-top:10px">' +
           '<select data-svtag="' + idx + '" style="flex:1;font:inherit;font-size:1rem;padding:10px;border-radius:8px;border:1px solid var(--line);background:transparent;color:inherit">' +
           '<option value=""' + (!p.tag ? " selected" : "") + ">Video</option>" +
@@ -13501,6 +13633,7 @@
         '<button type="button" class="btn btn-gold" data-svnotesave="' + idx + '" style="width:100%;margin-top:8px;padding:12px">Save note</button>' +
         '<p class="sr-faint" data-svnotestatus="' + idx + '" style="margin:6px 0 0"></p>' +
         (p.by ? '<p class="sr-faint" style="margin:6px 0 0">' + esc(p.by) + "</p>" : "") +
+        svAiPhotoHtml(p, idx, d, leadRec) +
         "</div>";
     }).join("") + "</div>" : '<p class="sr-faint">No photos yet. Tap Take a photo below. Every photo gets its own big note box right under it.</p>';
     var satHtml = '<div class="sr-card" style="margin-bottom:18px"><h4>Property satellite</h4>' +
@@ -13548,7 +13681,7 @@
       '<input type="file" id="sv-video-lib" accept="video/*" multiple class="hidden"></div>' +
       '<p class="sr-faint" style="margin:8px 0 0">Videos up to 25 MB each. Keep them short: a slow walk-through is plenty.</p>' +
       '<div id="sv-pending" style="margin-top:12px"></div>' +
-      '<p class="sr-faint" id="sv-upload-status" style="margin:8px 0 0"></p></div>';
+      '<p class="sr-faint" id="sv-upload-status" style="margin:8px 0 0"></p></div>' + svAiVideoHtml(d);
     svRenderPending();
   }
   function svRenderPending() {
@@ -13688,8 +13821,8 @@
     sec.addEventListener("click", function (e) {
       var t = e.target;
       var openBtn = t.closest ? t.closest("[data-svopen]") : null;
-      if (openBtn) { svOpenId = openBtn.getAttribute("data-svopen"); svPending = []; svChecklistMsg = ""; svVendorPanel = { open: false, vendorId: "", fullAddress: false, packet: null, packetKey: "" }; renderSiteVisitDetail(); window.scrollTo({ top: 0, behavior: "smooth" }); return; }
-      if (t.closest && t.closest("[data-svclose]")) { svOpenId = null; svPending = []; svChecklistMsg = ""; var w = $("sv-detail"); if (w) w.innerHTML = ""; return; }
+      if (openBtn) { svOpenId = openBtn.getAttribute("data-svopen"); svPending = []; svChecklistMsg = ""; svVendorPanel = { open: false, vendorId: "", fullAddress: false, packet: null, packetKey: "" }; svAiResetPanel(); renderSiteVisitDetail(); window.scrollTo({ top: 0, behavior: "smooth" }); return; }
+      if (t.closest && t.closest("[data-svclose]")) { svOpenId = null; svPending = []; svChecklistMsg = ""; svAiResetPanel(); var w = $("sv-detail"); if (w) w.innerHTML = ""; return; }
       if (t.closest && t.closest("[data-svstatus]")) {
         var d0 = svVisitData(svOpenId); if (!d0) return;
         db.collection("site_visits").doc(svOpenId).update({ status: d0.status === "done" ? "scheduled" : "done", updatedAt: firebase.firestore.FieldValue.serverTimestamp() })
@@ -13741,6 +13874,37 @@
         var idxN = Number(noteBtn.getAttribute("data-svnotesave"));
         var inpN = document.querySelector('[data-svnote="' + idxN + '"]');
         if (inpN) svSavePhotoNote(idxN, inpN.value, document.querySelector('[data-svnotestatus="' + idxN + '"]'));
+        return;
+      }
+      var aiOpenBtn = t.closest ? t.closest("[data-svaiopen]") : null;
+      if (aiOpenBtn) {
+        var aiIdx = Number(aiOpenBtn.getAttribute("data-svaiopen"));
+        if (svAiPanel.photoIdx === aiIdx) { svAiPanel.photoIdx = -1; }
+        else { svAiPanel.photoIdx = aiIdx; svAiPanel.preset = "trim_hedges"; svAiPanel.custom = ""; svAiPanel.status = ""; svAiPanel.result = null; }
+        renderSiteVisitDetail();
+        return;
+      }
+      var aiPresetBtn = t.closest ? t.closest("[data-svaipreset]") : null;
+      if (aiPresetBtn) {
+        var aiKey = aiPresetBtn.getAttribute("data-svaipreset");
+        svAiPanel.preset = svAiPanel.preset === aiKey ? "" : aiKey;
+        renderSiteVisitDetail();
+        return;
+      }
+      if (t.closest && t.closest("[data-svaigenerate]")) { svAiGenerate(); return; }
+      var aiSendBtn = t.closest ? t.closest("[data-svaisend]") : null;
+      if (aiSendBtn) {
+        var aiPair = aiSendBtn.closest ? aiSendBtn.closest(".sv-ai-pair") : null;
+        var aiSendStatus = aiPair && aiPair.querySelector ? aiPair.querySelector("[data-svaisendstatus]") : null;
+        svAiSend(aiSendBtn.getAttribute("data-svaisend"), Number(aiSendBtn.getAttribute("data-svaip")), Number(aiSendBtn.getAttribute("data-svaiv")), aiSendStatus);
+        return;
+      }
+      if (t.closest && t.closest("[data-svaimakevideo]")) { svAiMakeVideo(); return; }
+      var aiVideoSendBtn = t.closest ? t.closest("[data-svaivideosend]") : null;
+      if (aiVideoSendBtn) {
+        var aiVideoCard = aiVideoSendBtn.closest ? aiVideoSendBtn.closest(".sr-card") : null;
+        var aiVideoStatus = aiVideoCard && aiVideoCard.querySelector ? aiVideoCard.querySelector("[data-svaivsendstatus]") : null;
+        svAiVideoSend(aiVideoSendBtn.getAttribute("data-svaivideosend"), aiVideoStatus);
         return;
       }
       if (t.closest && t.closest("[data-svvisitnotesave]")) { svSaveVisitNotes(); return; }
@@ -13857,6 +14021,16 @@
         var p7 = svPending[Number(t.getAttribute("data-svpnote"))];
         if (p7) p7.note = t.value;
       }
+      if (t.hasAttribute && t.hasAttribute("data-svaicustom")) { svAiPanel.custom = t.value; return; }
+      if (t.hasAttribute && t.hasAttribute("data-svaicompare")) {
+        var aiPairEl = t.closest ? t.closest(".sv-ai-pair") : null;
+        var aiBeforeImg = aiPairEl && aiPairEl.querySelector ? aiPairEl.querySelector("[data-svaibefore]") : null;
+        if (aiBeforeImg) {
+          var aiPct = Math.max(0, Math.min(100, 100 - Number(t.value || 0)));
+          aiBeforeImg.style.clipPath = "inset(0 " + aiPct + "% 0 0)";
+        }
+        return;
+      }
     });
     sec.addEventListener("focusout", function (e) {
       var t = e.target;
@@ -13872,6 +14046,527 @@
       }
     });
   }
+  /* ================= Site Visits: AI Preview (v161, Dec 25, 2026) =================
+     Edwin's ask: while Natasha is on a site visit she should be
+     able to show the customer the finished result before any work
+     is sold. She picks one of the visit photos, taps a preset
+     (Trim hedges, Lush green lawn, Add flower beds, Remove
+     clutter, Fresh mulch) or describes the change in her own
+     words, and the AI returns a photorealistic "after" version
+     of the same photo. The before / after pair (with a compare
+     slider) renders right on the photo card, saves onto the
+     photo entry as aiPreviews, and can be sent to the customer
+     from the same card (Email / Text / Copy link / Download),
+     stamping the visit the way the vendor packet and the
+     work-order photo sends stamp theirs.
+     The edit itself runs on a small Cloudflare Worker
+     (primeguard-ai-preview-worker) that holds the OpenAI key
+     server-side; the dashboard never sees the key. The worker
+     returns the generated image as base64 and the dashboard
+     uploads it through the SAME hosted photo endpoint as every
+     other visit photo (svUploadOneVisitPhoto, folder
+     "site-visit-photos"), so a preview is stored exactly like a
+     photo: a hosted URL on the visit doc. No new storage scheme. */
+  // TODO(wiring): after the worker is deployed, put its URL and
+  // the shared secret here (the secret must match the worker's
+  // PREVIEW_SHARED_SECRET). SITE_CONFIG in config.js can carry
+  // the same pair as aiPreviewWorkerUrl / aiPreviewSharedSecret
+  // and wins when both are set; svAiConfig resolves at call time.
+  var SV_AI_WORKER_URL = "https://primeguard-ai-preview.edblucorp.workers.dev";
+  var SV_AI_SHARED_SECRET = "2e81a2c64cd98ff466feb9021134400f82076fa4ad6e71f3f0ffab7354dff414";
+  var SV_AI_PRESETS = [
+    { key: "trim_hedges", label: "Trim hedges", edit: "Neatly trim and shape the hedges and shrubs to a clean, manicured finish with crisp, even edges" },
+    { key: "lush_lawn", label: "Lush green lawn", edit: "Restore the lawn to thick, healthy, evenly green grass with no bare, brown or patchy spots" },
+    { key: "flower_beds", label: "Add flower beds", edit: "Add tidy, colorful flower beds with fresh blooming flowers along the existing planting bed edges and borders" },
+    { key: "remove_clutter", label: "Remove clutter", edit: "Remove all clutter, debris, trash, hoses, bins and stray objects from the yard, leaving it clean and tidy" },
+    { key: "fresh_mulch", label: "Fresh mulch", edit: "Refresh the planting beds with a clean, even layer of rich dark-brown mulch with neat, sharp bed edges" }
+  ];
+  var SV_AI_PRESERVE = "Keep everything else in the scene exactly the same: the same house, driveway, walkways, trees, sky, lighting, camera angle and perspective. The result must look like a real photograph of the same yard after the work is done. No people, no text, no watermarks.";
+  var svAiPanel = { photoIdx: -1, preset: "trim_hedges", custom: "", busy: false, status: "", result: null };
+  function svAiResetPanel() {
+    svAiPanel = { photoIdx: -1, preset: "trim_hedges", custom: "", busy: false, status: "", result: null };
+    svAiVideo = { busy: false, status: "" };
+  }
+  function svAiConfig() {
+    var cfg = (typeof window !== "undefined" && window.SITE_CONFIG) || {};
+    return {
+      url: String(cfg.aiPreviewWorkerUrl || SV_AI_WORKER_URL || "").trim(),
+      secret: String(cfg.aiPreviewSharedSecret || SV_AI_SHARED_SECRET || "")
+    };
+  }
+  function svAiPreset(key) {
+    for (var i = 0; i < SV_AI_PRESETS.length; i++) if (SV_AI_PRESETS[i].key === key) return SV_AI_PRESETS[i];
+    return null;
+  }
+  function svAiBuildPrompt(presetKey, customText) {
+    var pr = svAiPreset(presetKey);
+    var base = pr ? pr.edit : "";
+    var custom = String(customText || "").trim();
+    if (custom) base = base ? base + ". Also: " + custom : custom;
+    if (!base) base = "Improve the yard to a clean, finished, professionally maintained result";
+    return "Edit this photo of a customer's yard. " + base + ". " + SV_AI_PRESERVE;
+  }
+  function svAiWhenText(v) {
+    var ms = tsMs(v);
+    if (ms) return new Date(ms).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+    return v ? String(v) : "";
+  }
+  function svAiCustomerEmail(d, leadRec) {
+    var cands = [d && d.customerEmail, leadRec && leadRec.d && leadRec.d.email, leadRec && leadRec.d && leadRec.d.contact];
+    for (var i = 0; i < cands.length; i++) {
+      var s = String(cands[i] || "").trim();
+      if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s)) return s;
+    }
+    return "";
+  }
+  function svAiCustomerPhone(d, leadRec) {
+    return String((d && d.phone) || (leadRec && leadRec.d && leadRec.d.phone) || "").trim();
+  }
+  function svAiPhotoBase64(url) {
+    // Best effort: hand the worker the photo bytes so it never
+    // has to fetch a Drive link itself. Any failure resolves ""
+    // and the worker falls back to fetching imageUrl on its own.
+    return fetch(url).then(function (r) {
+      if (!r || !r.ok || typeof r.blob !== "function") return null;
+      return r.blob();
+    }).then(function (blob) {
+      if (!blob) return "";
+      return svReadFileAsDataUrl(blob).then(function (dataUrl) {
+        var s = String(dataUrl || "");
+        var comma = s.indexOf(",");
+        return comma > -1 ? s.slice(comma + 1) : "";
+      });
+    }).catch(function () { return ""; });
+  }
+  function svAiSavePreview(photoIdx, entry) {
+    var d = svVisitData(svOpenId); if (!d || !svOpenId) return Promise.resolve(false);
+    var photos = (Array.isArray(d.photos) ? d.photos : []).map(function (p, i) {
+      if (i !== photoIdx) return p;
+      var c = {}; for (var k in p) c[k] = p[k];
+      c.aiPreviews = (Array.isArray(p.aiPreviews) ? p.aiPreviews : []).concat([entry]);
+      return c;
+    });
+    return db.collection("site_visits").doc(svOpenId).update({ photos: photos, updatedAt: firebase.firestore.FieldValue.serverTimestamp() })
+      .then(function () { return true; });
+  }
+  function svAiGenerate() {
+    var d = svVisitData(svOpenId);
+    var idx = svAiPanel.photoIdx;
+    if (!d || idx < 0 || svAiPanel.busy) return;
+    var photos = Array.isArray(d.photos) ? d.photos : [];
+    var photo = photos[idx];
+    if (!photo || !photo.url || photo.kind === "video") return;
+    var cfg = svAiConfig();
+    if (!cfg.url) {
+      svAiPanel.status = "AI Preview is not switched on yet. The office still has to connect it (worker URL missing).";
+      renderSiteVisitDetail();
+      return;
+    }
+    var prompt = svAiBuildPrompt(svAiPanel.preset, svAiPanel.custom);
+    var presetKey = svAiPanel.preset || "custom";
+    var visitId = svOpenId;
+    svAiPanel.busy = true;
+    svAiPanel.status = "Creating the preview, this can take up to a minute...";
+    svAiPanel.result = null;
+    renderSiteVisitDetail();
+    svAiPhotoBase64(photo.url).then(function (b64) {
+      var payload = { imageUrl: photo.url, prompt: prompt };
+      if (b64) payload.imageBase64 = b64;
+      return fetch(cfg.url, { method: "POST", mode: "cors",
+        headers: { "Content-Type": "application/json", "X-Preview-Secret": cfg.secret },
+        body: JSON.stringify(payload) });
+    }).then(function (r) { return r.json(); }).then(function (out) {
+      if (!out || !out.ok || !out.imageBase64) throw new Error((out && out.error) || "The AI did not return an image.");
+      return svUploadOneVisitPhoto({ filename: "ai-preview-" + Date.now() + ".png", mimeType: out.mimeType || "image/png", data: out.imageBase64 });
+    }).then(function (url) {
+      if (!url) throw new Error("The preview image could not be saved.");
+      var entry = { url: url, preset: presetKey, prompt: prompt, createdAt: new Date().toISOString(), createdBy: me ? (me.email || "") : "" };
+      return svAiSavePreview(idx, entry).then(function (ok) {
+        if (!ok) throw new Error("The preview could not be saved to the visit.");
+        svAiPanel.result = { photoIdx: idx, entry: entry };
+        svAiPanel.status = "Preview saved on this photo. Send it to the customer below.";
+        logActivity("Created an AI preview on a site visit photo");
+      });
+    }).catch(function (e) {
+      svAiPanel.status = "Could not create the preview: " + (e.message || e);
+    }).then(function () {
+      svAiPanel.busy = false;
+      if (svOpenId === visitId) renderSiteVisitDetail();
+    });
+  }
+  function svAiSendText(d, entry) {
+    var first = String(d.customerName || "").trim().split(/\s+/)[0];
+    var pr = svAiPreset(entry.preset);
+    var lines = [];
+    lines.push(first ? "Hi " + first + "," : "Hi,");
+    lines.push("");
+    lines.push("Here is a preview of how your yard could look after the work" + (pr ? " (" + pr.label.toLowerCase() + ")" : "") + ":");
+    lines.push(entry.url);
+    lines.push("");
+    lines.push("This is an AI preview to show the idea; the exact scope is confirmed on your quote.");
+    lines.push("");
+    lines.push("Thank you,");
+    lines.push("PrimeGuard Preservation LLC, (305) 930-1922");
+    return lines.join("\n");
+  }
+  function svAiRecordSend(via, to) {
+    if (!svOpenId) return;
+    db.collection("site_visits").doc(svOpenId).update({
+      previewSentAt: firebase.firestore.FieldValue.serverTimestamp(),
+      previewSentVia: via,
+      previewSentTo: to || "",
+      updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+    }).catch(function () { /* the send already opened in the staff app; the stamp is best-effort */ });
+    logActivity("Sent a site visit AI preview by " + via);
+  }
+  function svAiPreviewEntry(photoIdx, prevIdx) {
+    // prevIdx -1 is the just-generated preview still riding in
+    // panel state; the snapshot puts it on the doc a moment
+    // later and the saved list takes over (deduped by URL in
+    // svAiPhotoHtml, so it never renders twice).
+    if (prevIdx === -1) return (svAiPanel.result && svAiPanel.result.photoIdx === photoIdx) ? svAiPanel.result.entry : null;
+    var d = svVisitData(svOpenId); if (!d) return null;
+    var photos = Array.isArray(d.photos) ? d.photos : [];
+    var p = photos[photoIdx];
+    var list = p && Array.isArray(p.aiPreviews) ? p.aiPreviews : [];
+    return list[prevIdx] || null;
+  }
+  function svAiSend(channel, photoIdx, prevIdx, statusEl) {
+    var d = svVisitData(svOpenId); if (!d) return;
+    var leadRec = svLinkedLead(d);
+    var entry = svAiPreviewEntry(photoIdx, prevIdx);
+    if (!entry || !entry.url) { if (statusEl) statusEl.textContent = "That preview is not available anymore."; return; }
+    if (channel === "email") {
+      var email = svAiCustomerEmail(d, leadRec);
+      if (!email) { if (statusEl) statusEl.textContent = "No customer email on file for this visit, so Email is off."; return; }
+      svAiRecordSend("email", email);
+      window.location.href = "mailto:" + email + "?subject=" + encodeURIComponent("Your PrimeGuard yard preview") + "&body=" + encodeURIComponent(svAiSendText(d, entry));
+      return;
+    }
+    if (channel === "text") {
+      var phone = svAiCustomerPhone(d, leadRec);
+      if (!phone) { if (statusEl) statusEl.textContent = "No customer phone on file for this visit, so Text is off."; return; }
+      var digits = String(phone).replace(/\D+/g, "");
+      if (digits.length === 10) digits = "1" + digits;
+      svAiRecordSend("text", phone);
+      window.location.href = "sms:+" + digits + "?&body=" + encodeURIComponent(svAiSendText(d, entry));
+      return;
+    }
+    if (channel === "copy") {
+      function done() {
+        svAiRecordSend("copy", "");
+        if (statusEl) statusEl.textContent = "Preview link copied. Paste it into any message to the customer.";
+      }
+      function fallback() {
+        if (statusEl) statusEl.textContent = "Copy did not work here. The preview link is: " + entry.url;
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(entry.url).then(done).catch(fallback);
+      } else fallback();
+    }
+  }
+  function svAiPairHtml(photo, entry, photoIdx, prevIdx) {
+    var pr = svAiPreset(entry.preset);
+    var label = pr ? pr.label : (entry.preset === "custom" ? "Custom" : entry.preset || "Preview");
+    var whenTxt = entry.createdAt ? svAiWhenText(entry.createdAt) : "";
+    return '<div class="sv-ai-pair" style="margin-top:12px;border-top:1px solid var(--line);padding-top:12px">' +
+      '<p style="margin:0 0 8px;font-weight:600">AI preview: ' + esc(label) +
+      (whenTxt ? ' <span class="sr-faint" style="font-weight:400">' + esc(whenTxt) + (entry.createdBy ? " · " + esc(entry.createdBy) : "") + "</span>" : "") + "</p>" +
+      '<div style="position:relative;border-radius:10px;overflow:hidden;background:#111">' +
+      '<img src="' + esc(entry.url) + '" alt="AI preview of the finished work" loading="lazy" style="width:100%;height:230px;object-fit:cover;display:block">' +
+      '<img src="' + esc(photo.url) + '" alt="Original site photo" data-svaibefore="1" style="position:absolute;left:0;top:0;width:100%;height:230px;object-fit:cover;clip-path:inset(0 50% 0 0)">' +
+      '<span style="position:absolute;left:8px;top:8px;background:rgba(0,0,0,.65);color:#fff;border-radius:980px;padding:2px 10px;font-size:.72rem;font-weight:700">Before</span>' +
+      '<span style="position:absolute;right:8px;top:8px;background:#1e7d46;color:#fff;border-radius:980px;padding:2px 10px;font-size:.72rem;font-weight:700">After</span>' +
+      "</div>" +
+      '<label class="sr-faint" style="display:block;margin-top:6px">Slide to compare before and after' +
+      '<input type="range" min="0" max="100" value="50" data-svaicompare="1" style="width:100%"></label>' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">' +
+      '<button type="button" class="btn btn-gold btn-sm" data-svaisend="email" data-svaip="' + photoIdx + '" data-svaiv="' + prevIdx + '">Email</button>' +
+      '<button type="button" class="btn btn-gold btn-sm" data-svaisend="text" data-svaip="' + photoIdx + '" data-svaiv="' + prevIdx + '">Text</button>' +
+      '<button type="button" class="btn btn-ghost btn-sm" data-svaisend="copy" data-svaip="' + photoIdx + '" data-svaiv="' + prevIdx + '">Copy link</button>' +
+      '<a class="btn btn-ghost btn-sm" href="' + esc(entry.url) + '" download target="_blank" rel="noopener">Download</a>' +
+      "</div>" +
+      '<p class="sr-faint" data-svaisendstatus="1" style="margin:6px 0 0"></p>' +
+      "</div>";
+  }
+  function svAiPhotoHtml(p, idx, d, leadRec) {
+    var list = Array.isArray(p.aiPreviews) ? p.aiPreviews : [];
+    var open = svAiPanel.photoIdx === idx;
+    var html = '<div style="margin-top:12px;border-top:1px solid var(--line);padding-top:10px">' +
+      '<button type="button" class="btn btn-ghost btn-sm" data-svaiopen="' + idx + '">' +
+      (open ? "Close AI Preview" : "&#10024; AI Preview") + (list.length ? " (" + list.length + ")" : "") + "</button>";
+    if (d.previewSentAt) {
+      html += ' <span class="sr-faint">Preview sent ' + esc(svAiWhenText(d.previewSentAt)) +
+        (d.previewSentVia ? " by " + esc(d.previewSentVia) : "") +
+        (d.previewSentTo ? " to " + esc(d.previewSentTo) : "") + "</span>";
+    }
+    if (open) {
+      html += '<div style="margin-top:10px">' +
+        '<p style="margin:0 0 8px;font-weight:600">Show the finished result</p>' +
+        '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
+        SV_AI_PRESETS.map(function (pr) {
+          var on = svAiPanel.preset === pr.key;
+          return '<button type="button" class="btn ' + (on ? "btn-gold" : "btn-ghost") + ' btn-sm" data-svaipreset="' + pr.key + '">' + esc(pr.label) + "</button>";
+        }).join("") + "</div>" +
+        '<label style="display:block;margin-top:10px;font-weight:600">Or describe the change' +
+        '<textarea data-svaicustom="' + idx + '" rows="2" placeholder="For example: add a stone border and two palm trees by the pool" style="display:block;width:100%;box-sizing:border-box;margin-top:6px;font:inherit;font-size:16px;line-height:1.4;padding:12px;border-radius:10px;border:1px solid var(--line);background:rgba(127,127,127,.08);color:inherit">' + esc(svAiPanel.custom) + "</textarea></label>" +
+        '<button type="button" class="btn btn-gold" data-svaigenerate="' + idx + '" style="width:100%;margin-top:8px;padding:12px"' + (svAiPanel.busy ? " disabled" : "") + ">" +
+        (svAiPanel.busy ? "Creating the preview..." : "Generate preview") + "</button>" +
+        '<p class="sr-faint" data-svaistatus="' + idx + '" style="margin:6px 0 0">' + esc(svAiPanel.status || "") + "</p>" +
+        "</div>";
+      if (svAiPanel.result && svAiPanel.result.photoIdx === idx) html += svAiPairHtml(p, svAiPanel.result.entry, idx, -1);
+    }
+    list.forEach(function (entry, v) {
+      if (!entry || !entry.url) return;
+      if (svAiPanel.result && svAiPanel.result.photoIdx === idx && svAiPanel.result.entry.url === entry.url) return; // just generated; shown above
+      html += svAiPairHtml(p, entry, idx, v);
+    });
+    return html + "</div>";
+  }
+
+  /* ================= Site Visits: AI before/after video (v161, Dec 25, 2026) =================
+     Edwin's follow-on to AI Preview: once a visit has AI
+     previews, a "Make video" action in the visit detail assembles
+     a short vertical (9:16) before/after video for the customer:
+     each photo with a preview shows the original, wipes or
+     crossfades into its AI version, holds, and the video ends on
+     the PrimeGuard end card (palms logo, the tagline, the office
+     phone, the website). The shot list (storyboard) is generated
+     in the dashboard and saved on the visit doc as
+     aiVideoStoryboard, so the plan is on the record whether or
+     not the render has run yet. The finished MP4 is saved onto
+     the visit through the exact v157 video path
+     (svUploadOneVisitVideo, the doc-upload pattern into
+     "site-visit-videos") as a kind:"video" photos entry flagged
+     aiVideo, with aiVideoUrl mirrored on the doc, and it gets the
+     same send treatment as the previews (Email / Text / WhatsApp /
+     Copy link / Download), stamping aiVideoSentAt/Via/To.
+     Rendering is client-side ffmpeg.wasm, loaded lazily only when
+     Make video is tapped, never in the main bundle. */
+  // TODO(wiring): ffmpeg.wasm CDN URLs, loaded lazily by the
+  // render step when it is built (see svAiRenderVideo). UMD build
+  // plus its core JS and WASM, e.g. the @ffmpeg/ffmpeg@0.12.x and
+  // @ffmpeg/core@0.12.x dist files on unpkg or jsdelivr.
+  var SV_VIDEO_FFMPEG_UMD_URL = "";
+  var SV_VIDEO_FFMPEG_CORE_URL = "";
+  var SV_VIDEO_FFMPEG_WASM_URL = "";
+  // The palms logo the end card draws, the same hosted asset the
+  // Books branded PDFs use.
+  var SV_AI_ENDCARD_LOGO_URL = "https://primeguard-books.web.app/assets/primeguard-logo.png";
+  var svAiVideo = { busy: false, status: "" };
+  function svAiBuildStoryboard(d) {
+    // Pure: visit doc in, storyboard out (null when no photo has
+    // a preview yet). One shot per saved AI preview, in photo
+    // order; transitions alternate wipe / crossfade so the plan
+    // uses both, starting with a wipe.
+    var photos = Array.isArray(d.photos) ? d.photos : [];
+    var shots = [];
+    photos.forEach(function (p, idx) {
+      if (!p || p.kind === "video" || !p.url) return;
+      var list = Array.isArray(p.aiPreviews) ? p.aiPreviews : [];
+      list.forEach(function (entry) {
+        if (!entry || !entry.url) return;
+        shots.push({
+          photoIndex: idx,
+          beforeUrl: p.url,
+          afterUrl: entry.url,
+          preset: entry.preset || "",
+          transition: shots.length % 2 === 0 ? "wipe" : "crossfade",
+          beforeHoldSec: 1.2,
+          transitionSec: 0.8,
+          afterHoldSec: 1.4
+        });
+      });
+    });
+    if (!shots.length) return null;
+    return {
+      version: 1,
+      createdAt: new Date().toISOString(),
+      createdBy: me ? (me.email || "") : "",
+      format: { width: 1080, height: 1920, fps: 30, orientation: "vertical-9:16" },
+      shots: shots,
+      endCard: {
+        logoUrl: SV_AI_ENDCARD_LOGO_URL,
+        tagline: "We design it. We build it. We maintain it.",
+        phone: "(305) 930-1922",
+        website: "primeguardmia.com",
+        holdSec: 2.5
+      }
+    };
+  }
+  function svAiSaveStoryboard(sb) {
+    if (!svOpenId) return Promise.resolve(false);
+    return db.collection("site_visits").doc(svOpenId).update({
+      aiVideoStoryboard: sb,
+      updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+    }).then(function () { return true; });
+  }
+  /* STUB (v161 staging): the ffmpeg.wasm encode step is NOT built
+     in this pass, deliberately. The storyboard svAiBuildStoryboard
+     produces is the contract. When this is wired, this function
+     will:
+       1. lazy-load the ffmpeg.wasm UMD script plus core JS/WASM
+          from SV_VIDEO_FFMPEG_*_URL (config above), only on tap;
+       2. fetch each shot's before and after images, letterbox
+          them onto 1080x1920 canvases (dark backdrop, image
+          centered, never cropped), and write them as PNG inputs;
+       3. build one segment per shot: before image held for
+          beforeHoldSec, an xfade (wipeleft for "wipe", fade for
+          "crossfade") of transitionSec into the after image, held
+          for afterHoldSec; concat the segments and the end card
+          (palms logo, tagline, phone and website drawn on a
+          1080x1920 canvas, held for endCard.holdSec);
+       4. encode with libx264, pix_fmt yuv420p, +faststart so the
+          MP4 plays on phones, and resolve a File named
+          "primeguard-before-after.mp4" for svUploadOneVisitVideo.
+     Until then it rejects with the message below, and Make video
+     stops after saving the storyboard, saying exactly that. */
+  function svAiRenderVideo(sb) {
+    return Promise.reject(new Error("The video renderer is not wired yet in this staging build (the ffmpeg.wasm encode step is still to come)."));
+  }
+  function svAiSaveVideoEntry(visitId, url, sb) {
+    var d = svVisitData(visitId); if (!d) return Promise.resolve(false);
+    var entry = {
+      id: "p" + Date.now() + Math.floor(Math.random() * 100000),
+      url: url, kind: "video", tag: "after", note: "AI before/after video",
+      by: me ? (me.email || "") : "", at: new Date().toISOString(), aiVideo: true
+    };
+    var photos = (Array.isArray(d.photos) ? d.photos : []).concat([entry]);
+    return db.collection("site_visits").doc(visitId).update({
+      photos: photos, aiVideoUrl: url,
+      updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+    }).then(function () { return true; });
+  }
+  function svAiMakeVideo() {
+    var d = svVisitData(svOpenId);
+    if (!d || !svOpenId || svAiVideo.busy) return;
+    var sb = svAiBuildStoryboard(d);
+    if (!sb) {
+      svAiVideo.status = "Create an AI preview on a photo first; the video is built from previews.";
+      renderSiteVisitDetail();
+      return;
+    }
+    var visitId = svOpenId;
+    svAiVideo.busy = true;
+    svAiVideo.status = "Saving the video plan...";
+    renderSiteVisitDetail();
+    svAiSaveStoryboard(sb).then(function () {
+      svAiVideo.status = "Plan saved. Rendering the video...";
+      if (svOpenId === visitId) renderSiteVisitDetail();
+      return svAiRenderVideo(sb);
+    }).then(function (file) {
+      return svUploadOneVisitVideo(file).then(function (url) {
+        if (!url) throw new Error("The finished video could not be uploaded.");
+        return svAiSaveVideoEntry(visitId, url, sb).then(function (ok) {
+          if (!ok) throw new Error("The finished video could not be saved to the visit.");
+          svAiVideo.status = "Video saved on this visit. Send it to the customer below.";
+          logActivity("Created an AI before/after video on a site visit");
+        });
+      });
+    }).catch(function (e) {
+      svAiVideo.status = "Video plan saved (" + sb.shots.length + " shot" + (sb.shots.length === 1 ? "" : "s") + "). " + (e.message || e);
+    }).then(function () {
+      svAiVideo.busy = false;
+      if (svOpenId === visitId) renderSiteVisitDetail();
+    });
+  }
+  function svAiVideoSendText(d) {
+    var first = String(d.customerName || "").trim().split(/\s+/)[0];
+    var lines = [];
+    lines.push(first ? "Hi " + first + "," : "Hi,");
+    lines.push("");
+    lines.push("Here is a short before and after video of your yard, so you can see the finished result:");
+    lines.push(d.aiVideoUrl);
+    lines.push("");
+    lines.push("The previews are AI, to show the idea; the exact scope is confirmed on your quote.");
+    lines.push("");
+    lines.push("Thank you,");
+    lines.push("PrimeGuard Preservation LLC, (305) 930-1922");
+    return lines.join("\n");
+  }
+  function svAiRecordVideoSend(via, to) {
+    if (!svOpenId) return;
+    db.collection("site_visits").doc(svOpenId).update({
+      aiVideoSentAt: firebase.firestore.FieldValue.serverTimestamp(),
+      aiVideoSentVia: via,
+      aiVideoSentTo: to || "",
+      updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+    }).catch(function () { /* the send already opened in the staff app; the stamp is best-effort */ });
+    logActivity("Sent a site visit AI video by " + via);
+  }
+  function svAiVideoSend(channel, statusEl) {
+    var d = svVisitData(svOpenId); if (!d || !d.aiVideoUrl) return;
+    var leadRec = svLinkedLead(d);
+    if (channel === "email") {
+      var email = svAiCustomerEmail(d, leadRec);
+      if (!email) { if (statusEl) statusEl.textContent = "No customer email on file for this visit, so Email is off."; return; }
+      svAiRecordVideoSend("email", email);
+      window.location.href = "mailto:" + email + "?subject=" + encodeURIComponent("Your PrimeGuard before and after video") + "&body=" + encodeURIComponent(svAiVideoSendText(d));
+      return;
+    }
+    if (channel === "text") {
+      var phone = svAiCustomerPhone(d, leadRec);
+      if (!phone) { if (statusEl) statusEl.textContent = "No customer phone on file for this visit, so Text is off."; return; }
+      var digits = String(phone).replace(/\D+/g, "");
+      if (digits.length === 10) digits = "1" + digits;
+      svAiRecordVideoSend("text", phone);
+      window.location.href = "sms:+" + digits + "?&body=" + encodeURIComponent(svAiVideoSendText(d));
+      return;
+    }
+    if (channel === "whatsapp") {
+      var phone2 = svAiCustomerPhone(d, leadRec);
+      var digits2 = String(phone2).replace(/\D+/g, "");
+      if (digits2.length === 10) digits2 = "1" + digits2;
+      svAiRecordVideoSend("whatsapp", phone2);
+      window.open("https://wa.me/" + digits2 + "?text=" + encodeURIComponent(svAiVideoSendText(d)), "_blank");
+      return;
+    }
+    if (channel === "copy") {
+      function done() {
+        svAiRecordVideoSend("copy", "");
+        if (statusEl) statusEl.textContent = "Video link copied. Paste it into any message to the customer.";
+      }
+      function fallback() {
+        if (statusEl) statusEl.textContent = "Copy did not work here. The video link is: " + d.aiVideoUrl;
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(d.aiVideoUrl).then(done).catch(fallback);
+      } else fallback();
+    }
+  }
+  function svAiVideoHtml(d) {
+    var photos = Array.isArray(d.photos) ? d.photos : [];
+    var previewCount = 0;
+    photos.forEach(function (p) {
+      if (p && Array.isArray(p.aiPreviews)) previewCount += p.aiPreviews.filter(function (e) { return e && e.url; }).length;
+    });
+    if (!previewCount && !d.aiVideoUrl) return "";
+    var sb = d.aiVideoStoryboard;
+    var html = '<div class="sr-card" style="margin-bottom:18px"><h4>Before / after video</h4>';
+    if (previewCount) {
+      html += '<p class="sr-faint" style="margin:2px 0 10px">Assemble a short vertical (9:16) video: each photo, then a wipe into its AI preview, ending on the PrimeGuard card. Made for texting and social.</p>' +
+        '<button type="button" class="btn btn-gold" data-svaimakevideo="1" style="padding:12px 18px;font-weight:700"' + (svAiVideo.busy ? " disabled" : "") + ">" +
+        (svAiVideo.busy ? "Working..." : (d.aiVideoUrl ? "Remake the video" : "Make video")) + "</button>";
+    }
+    if (svAiVideo.status) html += '<p class="sr-faint" data-svaivideostatus="1" style="margin:8px 0 0">' + esc(svAiVideo.status) + "</p>";
+    if (sb && Array.isArray(sb.shots) && sb.shots.length) {
+      html += '<p class="sr-faint" style="margin:8px 0 0">Video plan saved: ' + sb.shots.length + " shot" + (sb.shots.length === 1 ? "" : "s") + " · vertical 9:16" +
+        (sb.createdAt ? " · " + esc(svAiWhenText(sb.createdAt)) : "") + "</p>";
+    }
+    if (d.aiVideoUrl) {
+      html += '<p style="margin:12px 0 0"><a href="' + esc(d.aiVideoUrl) + '" target="_blank" rel="noopener" style="font-weight:700">&#9654; Watch the before / after video</a></p>' +
+        '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">' +
+        '<button type="button" class="btn btn-gold btn-sm" data-svaivideosend="email">Email</button>' +
+        '<button type="button" class="btn btn-gold btn-sm" data-svaivideosend="text">Text</button>' +
+        '<button type="button" class="btn btn-gold btn-sm" data-svaivideosend="whatsapp">WhatsApp</button>' +
+        '<button type="button" class="btn btn-ghost btn-sm" data-svaivideosend="copy">Copy link</button>' +
+        '<a class="btn btn-ghost btn-sm" href="' + esc(d.aiVideoUrl) + '" download target="_blank" rel="noopener">Download</a></div>' +
+        '<p class="sr-faint" data-svaivsendstatus="1" style="margin:6px 0 0">' +
+        (d.aiVideoSentAt ? "Video sent " + esc(svAiWhenText(d.aiVideoSentAt)) + (d.aiVideoSentVia ? " by " + esc(d.aiVideoSentVia) : "") + (d.aiVideoSentTo ? " to " + esc(d.aiVideoSentTo) : "") : "") + "</p>";
+    }
+    return html + "</div>";
+  }
+
   /* ================= /Site Visits ================= */
 
 
