@@ -12131,7 +12131,11 @@
      Data: scorecard_people, scorecard_claims, scorecard_snapshots.
      Charts are interactive: hover or tap shows exact values, and
      clicking a donut segment or a trend bar filters the claims
-     list below. */
+     list below.
+     v162 (Edwin, Dec 25, 2026): the loose Won action on open
+     claims is replaced by the gated Close out checklist (see the
+     Close-out + pay period block below), and each person card
+     gains a This pay period card on the Team Pay period math. */
   var TSC_GATE = 60;          // closing-rate target, percent
   var TSC_STALE_DAYS = 7;     // follow-through flag window, days
   var TSC_TIER_DEFAULTS = { "Founder": 50, "Acquisition Specialist": 25 };
@@ -12413,6 +12417,163 @@
       "</div>" +
       '<p style="font-size:.78rem;color:var(--faint);margin:6px 0 0">The earnings figure above is the live estimate from claims. These three are the pay record from Books, the money of record.</p></div>';
   }
+  /* ================= Close-out + pay period (v162, Edwin, Dec 25, 2026) ====
+     Edwin's close-out rule: a deal counts as closed only when the
+     job is done AND the customer has paid, money in the bank. The
+     loose Won action is gone from open claims; in its place, Close
+     out opens a checklist (job done, contracts stored, hot lead
+     cleaned up, work order closed, customer paid). The paid item
+     is system verified from the same payment proof tscClaimFin
+     uses: it is checked and locked only when collected > 0, and
+     otherwise stays locked with "No payment on record yet". The
+     Everything is closed button stays disabled until all five are
+     green; pressing it asks once more (native confirm), then one
+     update marks the claim closed_won with the close-out stamp,
+     and one closeout_events doc records the press (Edwin's
+     notification record). An open claim with payment on record
+     carries a Ready to close out marker, so it pops for her.
+     The This pay period card mirrors the Team Pay period math
+     from Books: periods run Saturday to Friday in 14 day blocks
+     anchored Sat Dec 26, 2026 (period 1: Dec 26, 2026 to Jan 8,
+     2027), and payday is the Friday 7 days after the period ends
+     (Jan 15, Jan 29, Feb 12, 2027). Money on the card uses
+     tscCalc's exact rules via a custom range: margin only where
+     crew cost is recorded, pending where it is not. */
+  function tscPayDayNum(d) { return Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5); }
+  var TSC_PAY_ANCHOR_DAY = tscPayDayNum(new Date(2026, 11, 26));
+  function tscPayPeriodFor(ref) {
+    var base = ref ? new Date(ref.getFullYear(), ref.getMonth(), ref.getDate()) : new Date();
+    var idx = Math.floor((tscPayDayNum(base) - TSC_PAY_ANCHOR_DAY) / 14);
+    if (idx < 0) idx = 0; // before Dec 26, 2026 the coming first period is the current one
+    return {
+      index: idx,
+      start: new Date(2026, 11, 26 + idx * 14).getTime(),
+      end: new Date(2026, 11, 26 + idx * 14 + 14).getTime(),
+      lastDay: new Date(2026, 11, 26 + idx * 14 + 13).getTime(),
+      payday: new Date(2026, 11, 26 + idx * 14 + 20).getTime()
+    };
+  }
+  function tscPayFmtDate(ms) { return new Date(ms).toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" }); }
+  function tscPayPanelHtml(person, idx) {
+    var per = tscPayPeriodFor(new Date());
+    var c = tscCalc(person, tscClaimsCache, { start: per.start, end: per.end }, "payperiod", idx);
+    var ready = 0;
+    tscClaimsCache.forEach(function (cl) {
+      if (cl.d.personId !== person.id || cl.d.status !== "open") return;
+      var fin = c.finByClaim[cl.id] || tscClaimFin(cl, idx);
+      if (fin.collected > 0) ready++;
+    });
+    var earn = c.earningsPending ? "Pending" : homeMoney(c.earnings);
+    return '<div style="margin-top:14px;padding-top:12px;border-top:1px solid rgba(140,140,140,.18)">' +
+      '<div style="font-size:.7rem;color:var(--faint);text-transform:uppercase;letter-spacing:.05em">This pay period</div>' +
+      '<div class="tsc-grid" style="margin-top:8px">' +
+      '<div class="tsc-stat"><div class="k">Period</div><div class="v" style="font-size:.95rem">' + tscPayFmtDate(per.start) + " to " + tscPayFmtDate(per.lastDay) + '</div><div class="yoy">Saturday to Friday, 14 days</div></div>' +
+      '<div class="tsc-stat"><div class="k">Payday</div><div class="v" style="font-size:.95rem">' + tscPayFmtDate(per.payday) + '</div><div class="yoy">One week after the period ends</div></div>' +
+      '<div class="tsc-stat"><div class="k">Closes</div><div class="v">' + c.closes + '</div><div class="yoy">Decided won in this period</div></div>' +
+      '<div class="tsc-stat"><div class="k">Collected</div><div class="v">' + homeMoney(c.revenue) + '</div><div class="yoy">Paid in this period</div></div>' +
+      '<div class="tsc-stat"><div class="k">Earnings</div><div class="v">' + earn + '</div><div class="yoy">' + (c.earningsPending ? "Crew cost not recorded yet" : "Share of margin, this period") + '</div></div>' +
+      '<div class="tsc-stat"><div class="k">Ready to close</div><div class="v">' + ready + '</div><div class="yoy">Open claims with payment on record</div></div>' +
+      "</div></div>";
+  }
+  var tscCloseoutState = null; // { claimId, claim, person, fin, overlay, items }
+  function tscCloseoutAllGreen(st) {
+    return !!(st && st.items.jobDone && st.items.contractsStored && st.items.hotLeadClean && st.items.workOrderClosed && st.items.customerPaid);
+  }
+  function tscCloseoutRefresh() {
+    var st = tscCloseoutState;
+    if (!st || !st.overlay) return;
+    var btn = st.overlay.querySelector("[data-coconfirm]");
+    if (btn) btn.disabled = !tscCloseoutAllGreen(st);
+  }
+  function tscCloseCloseout() {
+    var st = tscCloseoutState;
+    tscCloseoutState = null;
+    if (st && st.overlay) {
+      st.overlay.style.display = "none";
+      if (st.overlay.remove) st.overlay.remove();
+    }
+  }
+  function tscOpenCloseout(claimId) {
+    var claim = null;
+    tscClaimsCache.forEach(function (c) { if (c.id === claimId) claim = c; });
+    if (!claim || claim.d.status !== "open") return;
+    var idx = tscIdx();
+    var fin = tscClaimFin(claim, idx);
+    var paidVerified = fin.collected > 0;
+    var person = null;
+    tscPeopleCache.forEach(function (p) { if (p.id === claim.d.personId) person = p; });
+    tscCloseCloseout();
+    var st = { claimId: claimId, claim: claim, person: person, fin: fin, overlay: null,
+      items: { jobDone: false, contractsStored: false, hotLeadClean: false, workOrderClosed: false, customerPaid: paidVerified } };
+    function itemRow(key, label, locked, checked, note) {
+      return '<label style="display:flex;gap:8px;align-items:flex-start;padding:7px 0;border-bottom:1px solid rgba(140,140,140,.14)">' +
+        '<input type="checkbox" data-coitem="' + key + '"' + (locked ? " disabled" : "") + (checked ? " checked" : "") + ' style="margin-top:3px">' +
+        "<span>" + label + (note ? '<br><span style="font-size:.78rem;color:var(--faint)">' + note + "</span>" : "") + "</span></label>";
+    }
+    var itemsHtml =
+      itemRow("jobDone", "Job done", false, false, "") +
+      itemRow("contractsStored", "Contracts stored", false, false, "") +
+      itemRow("hotLeadClean", "Hot lead cleaned up", false, false, "") +
+      itemRow("workOrderClosed", "Work order closed", false, false, "") +
+      itemRow("customerPaid", "Customer paid, money in the bank", true, paidVerified,
+        paidVerified ? "Verified from the payment record: " + homeMoney(fin.collected) + " collected." : "No payment on record yet");
+    var ov = document.createElement("div");
+    ov.className = "modal-overlay";
+    ov.setAttribute("id", "tsc-closeout-modal");
+    ov.innerHTML = '<div class="modal" role="dialog" aria-modal="true" style="max-width:520px;width:100%">' +
+      '<h3 style="margin:0 0 4px">Close out: ' + esc(claim.d.customerName || fin.title || "Contract") + "</h3>" +
+      '<p style="font-size:.85rem;color:var(--faint);margin:0 0 8px">A close counts only when the job is done and the customer has paid. Work the checklist, then press Everything is closed. The press date is what places the close in its pay period.</p>' +
+      itemsHtml +
+      '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px">' +
+      '<button type="button" class="mini" data-cocancel="1">Cancel</button>' +
+      '<button type="button" class="btn btn-gold" data-coconfirm="1" disabled>Everything is closed</button>' +
+      "</div></div>";
+    st.overlay = ov;
+    tscCloseoutState = st;
+    ov.addEventListener("change", function (e) {
+      var t = e.target;
+      if (!t || !t.getAttribute || !tscCloseoutState) return;
+      var key = t.getAttribute("data-coitem");
+      if (!key || key === "customerPaid") return; // the paid item is system verified, never hand-checked
+      tscCloseoutState.items[key] = !!t.checked;
+      tscCloseoutRefresh();
+    });
+    ov.addEventListener("click", function (e) {
+      var t = e.target;
+      if (!t || !t.closest) return;
+      if (t.closest("[data-coconfirm]")) { tscSubmitCloseout(); return; }
+      if (t.closest("[data-cocancel]") || t === ov) tscCloseCloseout();
+    });
+    document.body.appendChild(ov);
+    tscCloseoutRefresh();
+  }
+  function tscSubmitCloseout() {
+    var st = tscCloseoutState;
+    if (!st || !tscCloseoutAllGreen(st)) return;
+    var d = st.claim.d || {};
+    var custName = d.customerName || st.fin.title || "this customer";
+    if (!confirm("Are you sure? " + custName + " has paid and everything is closed. This marks the claim won and records the close-out.")) return;
+    var now = firebase.firestore.FieldValue.serverTimestamp();
+    var checklist = { jobDone: !!st.items.jobDone, contractsStored: !!st.items.contractsStored, hotLeadClean: !!st.items.hotLeadClean, workOrderClosed: !!st.items.workOrderClosed, customerPaid: !!st.items.customerPaid };
+    db.collection("scorecard_claims").doc(st.claimId).update({
+      status: "closed_won", decidedAt: now, closedOutAt: now,
+      closedOutBy: me ? (me.email || "") : "",
+      closeoutChecklist: checklist, updatedAt: now
+    }).then(function () {
+      return db.collection("closeout_events").add({
+        personId: d.personId || "",
+        personName: st.person ? (st.person.d.name || "") : (d.personName || ""),
+        customerName: d.customerName || "",
+        claimId: st.claimId,
+        collected: Math.round((Number(st.fin.collected) || 0) * 100) / 100,
+        at: firebase.firestore.FieldValue.serverTimestamp(),
+        by: me ? (me.email || "") : ""
+      });
+    }).then(function () {
+      tscCloseCloseout();
+      renderScorecard();
+    }).catch(function (err) { alert("Could not close out: " + (err.message || err)); });
+  }
   function tscVisiblePeople() {
     if (isAdmin) return tscPeopleCache;
     return tscPeopleCache.filter(function (p) { return me && (p.d.email || "").toLowerCase() === (me.email || "").toLowerCase(); });
@@ -12589,7 +12750,7 @@
       '<div class="tsc-chart"><div class="cap">Closing rate</div>' + tscGaugeSvg(cur.rate, cur.closes, cur.decided) + "</div>" +
       '<div class="tsc-chart"><div class="cap">Claims split</div>' + tscDonutSvg(person, tscClaimsCache) + "</div>" +
       '<div class="tsc-chart" style="flex:2;min-width:260px"><div class="cap">Collected and margin, ' + esc(range.label.toLowerCase()) + "</div>" + tscTrendHtml(person, tscClaimsCache, idx, range, tscPeriod) + "</div>" +
-      "</div>" + split + bonusHtml + tscTpStripHtml(person);
+      "</div>" + split + bonusHtml + tscTpStripHtml(person) + tscPayPanelHtml(person, idx);
   }
   function tscRenderLeaderboard(people, idx) {
     var box = $("tsc-leaderboard"); if (!box) return;
@@ -12635,14 +12796,18 @@
       var stale = d.status === "open" && fin.activityMs && (Date.now() - fin.activityMs) > TSC_STALE_DAYS * 864e5;
       var days = stale ? Math.floor((Date.now() - fin.activityMs) / 864e5) : 0;
       var pill = d.status === "closed_won" ? '<span class="tsc-chip tsc-chip-green">Won</span>' : d.status === "closed_lost" ? '<span class="tsc-chip tsc-chip-red">Lost</span>' : d.status === "never_served" ? '<span class="tsc-chip tsc-chip-grey">Never served</span>' : '<span class="tsc-chip tsc-chip-gold">Open</span>';
+      // v162: an open claim with payment proof on record is ready
+      // to close out; the marker is what pops for the specialist.
+      var ready = d.status === "open" && fin.collected > 0;
       var canManage = isAdmin || (me && (d.personEmail || "").toLowerCase() === (me.email || "").toLowerCase());
       var when = tsMs(d.claimedAt) || tsMs(d.createdAt);
       html += '<div class="arow"><div class="grow"><strong>' + esc(fin.title) + "</strong>" + pill +
+        (ready ? ' <span class="tsc-chip tsc-chip-green">Ready to close out</span>' : "") +
         (stale ? ' <span class="tsc-chip tsc-chip-red">Follow up: quiet ' + days + "d</span>" : "") +
         "<small>" + esc(person ? (person.d.name || "") : (d.personName || "")) + " · claimed " + (when ? new Date(when).toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" }) : "") +
         (fin.collected ? " · collected " + homeMoney(fin.collected) : "") + (fin.margin != null && d.status === "closed_won" ? " · margin " + homeMoney(fin.margin) : "") + "</small></div>" +
         (canManage ? '<span style="display:flex;gap:6px;flex-wrap:wrap">' +
-          (d.status === "open" ? '<button type="button" class="mini" data-tscact="won" data-id="' + c.id + '">Won</button><button type="button" class="mini" data-tscact="lost" data-id="' + c.id + '">Lost</button><button type="button" class="mini" data-tscact="neverserved" data-id="' + c.id + '">Never served</button>' : (d.status === "closed_won" ? '<button type="button" class="mini" data-tscact="neverserved" data-id="' + c.id + '">Never served</button>' : "") + '<button type="button" class="mini" data-tscact="reopen" data-id="' + c.id + '">Reopen</button>') +
+          (d.status === "open" ? '<button type="button" class="mini" data-tscact="closeout" data-id="' + c.id + '">Close out</button><button type="button" class="mini" data-tscact="lost" data-id="' + c.id + '">Lost</button><button type="button" class="mini" data-tscact="neverserved" data-id="' + c.id + '">Never served</button>' : (d.status === "closed_won" ? '<button type="button" class="mini" data-tscact="neverserved" data-id="' + c.id + '">Never served</button>' : "") + '<button type="button" class="mini" data-tscact="reopen" data-id="' + c.id + '">Reopen</button>') +
           '<button type="button" class="mini danger" data-tscact="del" data-id="' + c.id + '">Delete</button></span>' : "") +
         "</div>";
     });
@@ -12822,7 +12987,8 @@
           if (!act) return;
           var kind = act.getAttribute("data-tscact"), id = act.getAttribute("data-id");
           var now = firebase.firestore.FieldValue.serverTimestamp();
-          if (kind === "won" || kind === "lost") db.collection("scorecard_claims").doc(id).update({ status: kind === "won" ? "closed_won" : "closed_lost", decidedAt: now, updatedAt: now }).catch(function (err4) { alert("Could not update: " + (err4.message || err4)); });
+          if (kind === "closeout") tscOpenCloseout(id);
+          else if (kind === "lost") db.collection("scorecard_claims").doc(id).update({ status: "closed_lost", decidedAt: now, updatedAt: now }).catch(function (err4) { alert("Could not update: " + (err4.message || err4)); });
           else if (kind === "neverserved") db.collection("scorecard_claims").doc(id).update({ status: "never_served", decidedAt: now, updatedAt: now }).catch(function (errNs) { alert("Could not update: " + (errNs.message || errNs)); });
           else if (kind === "reopen") db.collection("scorecard_claims").doc(id).update({ status: "open", decidedAt: null, updatedAt: now }).catch(function (err5) { alert("Could not update: " + (err5.message || err5)); });
           else if (kind === "del") { if (confirm("Delete this claim? The contract goes back to unclaimed.")) db.collection("scorecard_claims").doc(id).delete().catch(function (err6) { alert("Could not delete: " + (err6.message || err6)); }); }
